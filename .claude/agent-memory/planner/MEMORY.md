@@ -1,0 +1,2 @@
+- [Go toolchain facts](go-toolchain-facts.md) — verified versions; run go cmds in scratchpad, researcher was wrong on go mod init
+- [Planning environment](planning-environment.md) — memorygraph/graphify fallbacks, sister-project doc skeletons

@@ -1,0 +1,346 @@
+# Go modules, package và cấu trúc repo
+
+> Commit 02 viết lý thuyết + bài tập (chạy trong thư mục tạm, chưa có `go.mod` trong repo). Commit 03/04/05/57/61 bổ sung code thật vào phần `Implementation` và `Important code`.
+>
+> Kiểm tra version (2026-12-09, nguồn https://go.dev/dl/): bản stable mới nhất `go1.27.5`; máy đang có `go1.27.4`. Nâng lên 1.27.5 ở commit 03 (`winget upgrade GoLang.Go`).
+
+## Thuật ngữ (đọc trước)
+
+- **Package**: một thư mục chứa các file `.go` cùng khai báo `package xxx`. Giống một "ngăn kéo" code cùng chủ đề; đơn vị nhỏ nhất bạn `import`.
+- **Module**: một cây thư mục có file `go.mod` ở gốc; gồm nhiều package, được đánh version chung. Giống một "cuốn sách" gồm nhiều "chương" (package). Repo này chỉ có **một** module.
+- **Module path**: tên của module, dòng `module ...` đầu `go.mod`. Là tiền tố của mọi import path trong module. Ví dụ repo này: `github.com/pqan/einvoice`.
+- **Import path**: chuỗi trong lệnh `import`, = module path + đường dẫn thư mục. Ví dụ `github.com/pqan/einvoice/libs/config`. Giống địa chỉ nhà: tên đường (module path) + số nhà (thư mục).
+- **`package main`**: package đặc biệt, biên dịch ra file chạy được; phải có hàm `func main()`. Mỗi service có đúng một: `services/<name>/cmd/<name>/main.go`.
+- **`go.mod`**: file khai báo module path, version Go, và các dependency cần. Giống `package.json` bên NestJS.
+- **`go.sum`**: danh sách checksum (hash) của từng dependency đã tải, để phát hiện bị sửa. Không phải lockfile (xem phần so sánh). Không sửa tay.
+- **MVS (minimal version selection)**: thuật toán chọn version dependency: lấy version **thấp nhất** thoả mọi yêu cầu `require`. Kết quả luôn lặp lại được mà không cần file lock. Giống họp chọn ngày: chọn ngày sớm nhất mà ai cũng đồng ý.
+- **Module cache**: thư mục máy bạn lưu dependency đã tải (`go env GOMODCACHE`), dùng chung cho mọi project. Giống kho `node_modules` toàn cục, chỉ đọc.
+- **GOPROXY**: máy chủ trung gian để tải module (mặc định `https://proxy.golang.org,direct`). Giống npm registry mirror.
+- **Checksum DB (GOSUMDB)**: cơ sở dữ liệu công khai (`sum.golang.org`) lưu hash chuẩn của module; Go đối chiếu hash để biết proxy không đưa file bị đổi.
+- **`internal/`**: thư mục tên `internal`; chỉ code nằm trong cây thư mục **cha** của nó mới import được. Trình biên dịch ép luật này. Giống phòng "chỉ nhân viên" trong toà nhà.
+- **Toolchain**: bộ công cụ Go (compiler, linker, `go vet`, ...). `go` command có thể tự tải toolchain đúng version khi `go.mod` đòi bản mới hơn.
+- **GOTOOLCHAIN**: biến môi trường quyết định có tự tải toolchain khác không (mặc định `auto`).
+- **Build cache**: thư mục lưu kết quả biên dịch từng package (`go env GOCACHE`); lần build sau chỉ biên dịch lại phần đã đổi. Giống cache của Nx.
+- **`go.work`**: file workspace gộp **nhiều module** để làm việc cùng lúc trên máy. Repo này không dùng.
+- **`vendor/`**: thư mục chép sẵn mã dependency vào repo. Repo này không dùng.
+- **`tool` directive** (Go 1.24+): dòng trong `go.mod` ghim một công cụ dòng lệnh (ví dụ linter) theo version để chạy bằng `go tool <tên>`.
+- **`ignore` directive** (Go 1.25+): dòng trong `go.mod` bảo các lệnh `./...` bỏ qua một thư mục (ví dụ `ignore ./web/node_modules`).
+- **Lockfile**: file khoá version chính xác của mọi dependency (như `pnpm-lock.yaml`). Go không cần vì MVS chọn version lặp lại được từ `go.mod`.
+- **`gofumpt`**: công cụ định dạng code, chặt hơn `gofmt` mặc định của Go. Giống máy tự căn lề cho cả nhóm cùng một kiểu.
+- **`go vet`**: công cụ phân tích tĩnh, bắt lỗi dễ sai (ví dụ `Printf` sai format). Giống một lượt "soát lỗi chính tả" cho code.
+
+## What I learned
+
+- Module là đơn vị version + phân phối; package là đơn vị import. Import path = module path + thư mục.
+- `go.mod` liệt kê dependency trực tiếp và gián tiếp (đánh dấu `// indirect`); `go mod tidy` giữ danh sách đúng với code; `go.sum` ghi hash; `go mod tidy` giữ hai file khớp với code.
+- `internal/` do compiler ép, không cần lint để giữ ranh giới giữa các service.
+- Repo chọn **một module** ở gốc, không `go.work`.
+- `go mod init` (go1.27.4) ghi `go 1.27.4` và **không** ghi dòng `toolchain` (đã chạy thật, xem Bài tập 1). Không tin trí nhớ hoặc tài liệu cũ: chạy kiểm.
+- Module path quyết định cho commit 03: `github.com/pqan/einvoice`.
+
+## So sánh với bản NestJS
+
+Các file thật trong `D:\workspace\einvoice`:
+
+| NestJS / Nx                                                               | Go (repo này)                                                                 |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `package.json` (dependencies)                                             | `go.mod` (`require`)                                                          |
+| `pnpm-lock.yaml` (khoá version chính xác)                                 | `go.sum` (chỉ là checksum; version do MVS chọn từ `go.mod`, không cần lock)   |
+| `pnpm-workspace.yaml` (nhiều package trong 1 repo)                        | Một module duy nhất; thư mục `services/`, `libs/` chỉ là package              |
+| `tsconfig.base.json` `paths`: 14 alias riêng từng lib, ví dụ `"@common/constants/*": ["./libs/constants/src/lib/*"]` (L20-21) | Không có alias: import path = module path + thư mục, ví dụ `github.com/pqan/einvoice/libs/config` |
+| `nx.json`, `apps/invoice/project.json` tag `scope:invoice` + lint ranh giới | `internal/` (compiler ép, vi phạm là lỗi build, không cần lint)              |
+| `nx build invoice` / `nx serve invoice`                                   | `go build ./services/invoice/...` / `go run ./services/invoice/cmd/invoice`   |
+| Nx cache                                                                  | Build cache của Go (`go env GOCACHE`)                                         |
+| `apps/` (10 app)                                                          | `services/` (mỗi service: `cmd/<name>/main.go` + `internal/<feature>/`)       |
+| `libs/` (14 lib)                                                          | `libs/` (chỉ tạo khi 2+ service dùng)                                         |
+| `node_modules`                                                            | Module cache dùng chung (`go env GOMODCACHE`), không nằm trong repo          |
+
+## Core concept
+
+### 1. go.mod
+
+Các directive:
+
+- `module <path>`: module path.
+- `go <version>`: version Go tối thiểu để build module này (và bật hành vi ngôn ngữ tương ứng).
+- `toolchain <version>`: (tuỳ chọn) toolchain ưa thích. Lệnh `go` hiện không tự thêm dòng này (đã thấy khi chạy `go mod init`).
+- `require <module> <version>`: dependency. Có `// indirect` nghĩa là code của bạn không import trực tiếp, chỉ cần vì dependency khác dùng.
+- `replace <module> => <đường dẫn/ module khác>`: thay thế một module (ví dụ trỏ tới thư mục cục bộ). Dùng tạm để thử; xem bài lab dưới.
+- `tool <package>`: ghim công cụ (Go 1.24+). Thêm bằng `go get -tool <package>`, chạy bằng `go tool <tên>`. Commit 02 chỉ giải thích; việc ghim tool nào (air, gofumpt...) quyết ở commit 03/05 vì golangci-lint khuyên cài binary riêng.
+- `ignore <thư mục>`: (Go 1.25+) bỏ thư mục khỏi `./...`.
+
+`go.sum` do Go tự quản. Sau `go get`, nó chứa 2 dòng mỗi module: hash của mã nguồn (`h1:...`) và hash của `go.mod` của module đó (`/go.mod h1:...`).
+
+### 2. Module cache, GOPROXY, checksum DB
+
+Khi cần `github.com/google/uuid v1.6.0`, Go hỏi `GOPROXY`, tải vào module cache, rồi đối chiếu hash với `GOSUMDB`. Lần sau lấy từ cache, không tải lại. Giá trị trên máy này:
+
+```text
+go env GOMODCACHE GOPROXY GOTOOLCHAIN GOSUMDB
+%USERPROFILE%\go\pkg\mod
+https://proxy.golang.org,direct
+auto
+sum.golang.org
+```
+
+### 3. internal/
+
+`a/b/internal/c` chỉ import được từ code nằm dưới `a/b/`. Trong repo này:
+
+- `services/invoice/internal/...` chỉ code trong `services/invoice/` import được.
+- `services/bff` **không** import được `services/invoice/internal/...` (lỗi build). Service nói chuyện với nhau qua HTTP/gRPC/Kafka (xem [architecture](../../.claude/rules/architecture.md); lịch sử setup: [commit 01](../lessons/commit-01-setup-tooling.md)), không qua import.
+- `libs/` không có `internal/` ở gốc, nên mọi service import được.
+
+### 4. cmd/<name>/main.go
+
+Mỗi chương trình chạy được nằm ở `cmd/<name>/` với `package main`. `main.go` chỉ **nối dây** (đọc config, tạo repo/service/handler, chạy server); logic ở `internal/<feature>/`. Chạy bằng `go run ./services/invoice/cmd/invoice` (đường dẫn package, không phải đường dẫn file).
+
+### 5. Lệnh go thường dùng
+
+| Lệnh                         | Làm gì                                                                                   |
+| ---------------------------- | ---------------------------------------------------------------------------------------- |
+| `go build ./...`             | biên dịch mọi package (kiểm tra compile; không tạo file với nhiều package)                |
+| `go run ./cmd/x`             | biên dịch + chạy package `main`                                                          |
+| `go vet ./...`               | phân tích tĩnh                                                                           |
+| `go fmt ./...` / `gofumpt`   | định dạng code (repo dùng `gofumpt`, chặt hơn `gofmt`)                                   |
+| `go mod tidy`                | thêm dependency thiếu, xoá dependency thừa, cập nhật `go.sum`                            |
+| `go get <mod>@<ver>`         | thêm/nâng/hạ dependency trong `go.mod` (**sửa go.mod**)                                  |
+| `go install <pkg>@<ver>`     | biên dịch + cài **binary** vào `GOBIN` (không sửa go.mod của bạn)                        |
+| `go tool <tên>`              | chạy tool dựng sẵn (`vet`, `compile`...) hoặc tool ghim bằng `tool` directive            |
+| `go list ./...`              | liệt kê package (`-m all`: liệt kê module)                                               |
+| `go env <KEY>`               | in biến môi trường Go                                                                    |
+
+Build cache: `go env GOCACHE` = `<GOCACHE>` (trên Windows nằm dưới `%LOCALAPPDATA%\go-build`).
+
+### 6. GOTOOLCHAIN
+
+Mặc định `auto`: nếu `go.mod` ghi `go 1.27.5` mà máy chỉ có 1.27.4, lệnh `go` tự tải toolchain 1.27.5 (qua module cache) rồi dùng nó. Bản 1.27.5 là bản vá (patch) của cùng dòng 1.27.
+
+### 7. Một module hay nhiều module + go.work
+
+Quyết định (nhắc lại commit 01): **một module** ở gốc (`go.mod` duy nhất).
+
+- Lý do: một repo deploy chung, một version Go và một bộ dependency thống nhất; `internal/` đã đủ ép ranh giới service.
+- Nhiều module + `go.work`: mỗi service một `go.mod`, `go.work` gộp lại để dev. Thêm `replace`, version lib dễ lệch nhau, không có lợi khi mọi thứ ở một repo. Tài liệu Go (https://go.dev/ref/mod) nói commit `go.work` là "generally inadvisable" (thường không nên): `go.work` dành cho làm việc nhiều module cùng lúc trên máy.
+- `vendor/`: chép dependency vào repo để build không cần mạng. Repo không dùng; module cache + checksum DB đã đủ.
+
+### 8. Module path: `github.com/pqan/einvoice`
+
+Hai lựa chọn: `github.com/<owner>/<repo>` (chuẩn: module path trùng địa chỉ repo, nên người khác tải được bằng chính path đó) hoặc tên ngắn như `einvoice-go` (không gắn với host nào). Repo này chọn path theo địa chỉ GitHub. **Quyết định: `github.com/pqan/einvoice`.** Commit 03 chạy `go mod init github.com/pqan/einvoice`.
+
+## Architecture
+
+Cây thư mục dự kiến (từ `.claude/rules/coding.md`):
+
+```text
+go.mod                 module github.com/pqan/einvoice (commit 03)
+libs/                  code dùng chung (config, httpx, logx, problem, httpclient, ...)
+proto/                 hợp đồng gRPC (.proto, buf)
+services/
+  bff/ invoice/ product/ user-access/ authorizer/ pdf-generator/ media/ mail/
+    cmd/<name>/main.go     package main, chỉ nối dây
+    internal/<feature>/    handler, service, repository, dto
+docker/                compose + cấu hình hạ tầng
+docs/                  PLAN.md, lessons/, go/, setup/
+```
+
+Luật import:
+
+```text
+services/invoice/cmd/invoice      ──►  services/invoice/internal/...   OK (cùng cây)
+services/invoice/internal/...     ──►  libs/...                        OK
+services/bff/internal/...         ──►  services/invoice/internal/...   CẤM (lỗi build)
+libs/...                          ──►  services/...                    không nên (lib không phụ thuộc service)
+bất kỳ package                    ──►  vòng import                      CẤM (Go không cho)
+```
+
+## Implementation
+
+(chưa có: commit 03 tạo `go.mod`, 04 thêm `libs/`)
+
+## Important code
+
+Bài lab chạy trong thư mục tạm (ngoài repo). `go.mod` thật của repo sẽ giống thế này sau commit 03:
+
+```text
+module github.com/pqan/einvoice
+
+go 1.27.5
+```
+
+## Common mistakes
+
+- Sửa tay `go.sum`. Để `go mod tidy` / `go get` quản.
+- Quên `go mod tidy` sau khi thêm/bỏ import: `go.mod` thừa hoặc thiếu dependency (xem Bài tập 1, bước tidy).
+- Tên package khác tên thư mục (hợp lệ nhưng gây rối; trừ `package main`). Giữ tên package = tên thư mục.
+- Vòng import: package A import B, B import A. Go cấm: tách phần chung ra package thứ ba.
+- Package `util` / `common`: "ngăn kéo rác". Đặt theo chức năng (`problem`, `httpclient`).
+- Commit `go.work`: gây lệch với môi trường người khác (và repo này dùng một module nên không cần).
+- Nhầm `go install` (cài binary) với `go get` (sửa `go.mod` dependency).
+- Chạy `go run main.go` thay vì `go run ./cmd/x`: chỉ biên dịch đúng file đó; nếu `main` có nhiều file `.go` sẽ thiếu hàm. Dùng đường dẫn package.
+
+## Interview questions
+
+1. Khác nhau giữa module và package? Import path hình thành thế nào?
+2. `go.mod` và `go.sum` khác nhau thế nào? `go.sum` có phải lockfile không?
+3. MVS là gì? Vì sao Go không cần file lock?
+4. `// indirect` nghĩa là gì? `go mod tidy` làm gì?
+5. Quy tắc `internal/` là gì và ai ép nó?
+6. `go get` khác `go install` thế nào?
+7. Khi nào dùng `go.work`? Vì sao repo này chỉ dùng một module?
+8. `GOTOOLCHAIN=auto` làm gì khi `go.mod` đòi version cao hơn bản đang cài?
+
+## Things I should remember
+
+- Một repo = một `go.mod` ở gốc; module path `github.com/pqan/einvoice`.
+- Import path = module path + thư mục; không có alias như `tsconfig paths`.
+- `internal/` do compiler ép: service không import nội bộ của service khác.
+- `go get` sửa `go.mod`; `go install` cài binary; `go mod tidy` đồng bộ.
+- Chạy theo đường dẫn package: `go run ./services/invoice/cmd/invoice`.
+- Không sửa tay `go.sum`; không commit `go.work`.
+- Đo thật thay vì nhớ: `go mod init` ghi `go 1.27.4`, không có dòng `toolchain`.
+
+## Exercises
+
+### Bài 1. Lab trong thư mục tạm (output thật, go1.27.4, rút gọn)
+
+Làm ở thư mục ngoài repo (ví dụ `%TEMP%\gomod-lab`).
+
+```text
+$ go version
+go version go1.27.4 windows/amd64
+
+$ go mod init example.com/lab
+go: creating new go.mod: module example.com/lab
+
+$ cat go.mod
+module example.com/lab
+
+go 1.27.4
+```
+
+Không có dòng `toolchain`. Tạo hai file:
+
+```go
+// internal/greet/greet.go
+package greet
+
+func Hello(name string) string { return "hello, " + name }
+```
+
+```go
+// cmd/hello/main.go
+package main
+
+import (
+	"fmt"
+
+	"example.com/lab/internal/greet"
+)
+
+func main() { fmt.Println(greet.Hello("einvoice")) }
+```
+
+```text
+$ go run ./cmd/hello
+hello, einvoice
+$ go build ./... && go vet ./...      (không in gì = OK)
+$ go list ./...
+example.com/lab/cmd/hello
+example.com/lab/internal/greet
+```
+
+Thử import `internal` từ module khác (`example.com/other`, có `main.go` chứa `import _ "example.com/lab/internal/greet"`):
+
+```text
+$ go build ./...                      (chưa require module lab)
+main.go:3:8: no required module provides package example.com/lab/internal/greet; to add it:
+	go get example.com/lab/internal/greet
+
+$ go mod edit -require=example.com/lab@v0.0.0 -replace=example.com/lab=../lab
+$ go build ./...
+package example.com/other
+	main.go:3:8: use of internal package example.com/lab/internal/greet not allowed
+```
+
+Thêm dependency (chỉ trong lab):
+
+```text
+$ go get github.com/google/uuid@latest
+go: downloading github.com/google/uuid v1.6.0
+go: added github.com/google/uuid v1.6.0
+
+$ cat go.mod
+module example.com/lab
+
+go 1.27.4
+
+require github.com/google/uuid v1.6.0 // indirect
+
+$ cat go.sum
+github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
+github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
+```
+
+Code chưa import `uuid` nên `go mod tidy` **xoá** dòng `require`:
+
+```text
+$ go mod tidy ; cat go.mod
+module example.com/lab
+
+go 1.27.4
+```
+
+Sửa `cmd/hello/main.go` để `import "github.com/google/uuid"` và dùng nó, rồi `go mod tidy`:
+
+```text
+go: finding module for package github.com/google/uuid
+go: found github.com/google/uuid in github.com/google/uuid v1.6.0
+
+$ cat go.mod
+module example.com/lab
+
+go 1.27.4
+
+require github.com/google/uuid v1.6.0
+
+$ go list -m all
+example.com/lab
+github.com/google/uuid v1.6.0
+```
+
+Giờ `require` không còn `// indirect` vì code import trực tiếp. `go tool` (không tham số) liệt kê tool dựng sẵn (output thật, go1.27.4):
+
+```text
+asm
+cgo
+compile
+cover
+fix
+link
+preprofile
+vet
+```
+
+`go help tool` (rút gọn, không đầy đủ):
+
+```text
+usage: go tool [-n] command [args...]
+
+Tool runs the go tool command identified by the arguments.
+
+Go ships with a number of builtin tools, and additional tools
+may be defined in the go.mod of the current module. 'go get -tool'
+can be used to define additional tools in the current module's
+go.mod file. See 'go help get' for more information.
+```
+
+### Bài 2. Mô tả bằng lời vì sao lỗi "use of internal package ... not allowed" xảy ra, và sửa thế nào để module `other` dùng được code của `lab` (gợi ý: đưa package ra ngoài `internal/`, hoặc đặt cả hai trong cùng cây thư mục).
+
+### Bài 3. Chạy `go env GOMODCACHE`, mở thư mục đó và tìm `github.com/google/uuid@v1.6.0`.
+
+### Bài 4. Vẽ cây import hợp lệ/cấm cho `services/bff`, `services/invoice`, `libs/config` (dựa vào phần Architecture).
+
+### Bài 5. Chạy `go help tool` và `go tool -n vet`; giải thích `tool` directive khác `go install` thế nào.
+
+### Bài 6. So sánh `go.sum` ở Bài 1 với `pnpm-lock.yaml` trong `D:\workspace\einvoice`: dòng nào có version, dòng nào chỉ có hash? Vì sao Go chọn được version mà không cần lock?

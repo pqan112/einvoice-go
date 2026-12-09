@@ -56,4 +56,4 @@ docker compose up -d                 # infrastructure (Mongo, Postgres, Kafka, R
 | `.claude/rules/architecture.md` | services, communication choices (loaded for `services/`, `libs/`, `proto/`, `docker/`) |
 | `.claude/rules/docs.md` | docs layout and templates (loaded for `docs/**`) |
 | `.claude/skills/*` | `commit-start`, `commit-finish`, `code-simplifier`, `graphify` |
-| `.claude/agents/*` | `planner`, `coder`, `reviewer`, `docs-writer`, `go-researcher` |
+| `.claude/agents/*` | `planner`, `coder`, `reviewer`, `go-researcher` |

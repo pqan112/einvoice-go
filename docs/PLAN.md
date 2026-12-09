@@ -4,12 +4,16 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 01 — setup tooling (xong, chờ bạn commit).
-- **Commit tiếp theo:** 02 — bài học Go modules và toolchain (không có code service).
+- **Commit đang làm:** 02 — bài học Go modules và toolchain (xong, chờ bạn commit).
+- **Commit tiếp theo:** 03 — init Go module `github.com/pqan/einvoice` với một service chạy được; nâng Go lên 1.27.5 trước.
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Module path `github.com/pqan/einvoice` (khớp địa chỉ repo; bỏ `einvoice-go` ngắn). Tag: einvoice-go, decision.
+- [decision] Bỏ agent `docs-writer`: coder viết topic doc `docs/go/`, main session viết `docs/lessons/` + PLAN. Tag: einvoice-go, decision.
+- [pitfall] `go mod init` trên go1.27.4 ghi `go 1.27.4`, không có dòng `toolchain` (researcher nói sai là 1.26.0). Tag: einvoice-go, pitfall.
 
 ## Roadmap
 
@@ -18,7 +22,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | # | Trạng thái | Doc |
 | - | ---------- | --- |
 | 01 | xong, chờ commit | [commit-01](lessons/commit-01-setup-tooling.md) |
-| 02 | chưa làm |  |
+| 02 | xong, chờ commit | [commit-02](lessons/commit-02-go-modules-basics.md), [go/02](go/02-go-modules-and-layout.md) |
 | 03 | chưa làm |  |
 | 04 | chưa làm |  |
 | 05 | chưa làm |  |
@@ -84,8 +88,10 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 ## Nhật ký
 
 - 2026-12-09 — **Commit 01:** copy bộ workflow từ `einvoice-spring-boot` sang Go: `CLAUDE.md`, `.claude/` (rules, skills, agents), `.githooks/`, tag memorygraph `einvoice-go`. Stack đề xuất: ServeMux (sau đó Gin ở 18a), mongo-driver v2, pgx + sqlc + goose, franz-go, grpc + buf, slog, DI thủ công.
+- 2026-12-09 — **Commit 02:** topic doc `docs/go/02-go-modules-and-layout.md` (modules, `go.mod`, `internal/`, toolchain, lab thật go1.27.4). Chốt module path `github.com/pqan/einvoice`; xoá agent `docs-writer` (coder viết topic doc, main viết lesson + PLAN).
 
 ## Review list
 
 - Xác nhận stack Go trước commit 03 (sqlc vs GORM, franz-go vs kafka-go). Đã chốt: Go thuần (ServeMux) trước, commit 18a đổi sang Gin, không dùng Fiber.
+- Nâng Go lên 1.27.5 (`winget upgrade GoLang.Go`) và ghi vào setup doc ở commit 03.
 - Cài `golangci-lint` v2, `gofumpt` (xem [setup](setup/windows-dev-environment.md)) trước commit 05.

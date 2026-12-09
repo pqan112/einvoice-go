@@ -5,7 +5,7 @@
 
 ## Mục tiêu
 
-Dựng cùng bộ workflow như `einvoice-spring-boot` cho dự án Go: một commit = một checkpoint học, agent planner/coder/reviewer/docs-writer, graphify, memorygraph.
+Dựng cùng bộ workflow như `einvoice-spring-boot` cho dự án Go: một commit = một checkpoint học, agent planner/coder/reviewer, graphify, memorygraph.
 
 ## Đã làm
 
