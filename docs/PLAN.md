@@ -4,12 +4,18 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 02 — bài học Go modules và toolchain (xong, chờ bạn commit).
-- **Commit tiếp theo:** 03 — init Go module `github.com/pqan/einvoice` với một service chạy được; nâng Go lên 1.27.5 trước.
+- **Commit đang làm:** 03 — init Go module + service invoice chạy được (xong, chờ bạn commit).
+- **Commit tiếp theo:** 04 — thêm cấu trúc `libs/` dùng chung (xem commit-specs).
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 03: invoice dùng cổng 8081 (8080 để bff ở commit 08). Tag: einvoice-go, decision.
+- [decision] Commit 03: health giống NestJS terminus: 3 probe `/health/liveness` (heap 150MB), `/readiness` (ping dependency, rỗng lúc này), `/startup`; không dùng `/health` đơn. Tag: einvoice-go, decision.
+- [decision] Commit 03: ghim air bằng `go get -tool` (dependency gián tiếp chung go.mod), không `go install` toàn cục. Tag: einvoice-go, decision.
+- [decision] Commit 03: giữ Go 1.27.4, không nâng 1.27.5 (supersede mục Review list cũ). Tag: einvoice-go, decision.
+- [pitfall] Trên Windows air kill cưỡng bức (TASKKILL /F /T) nên graceful shutdown không chạy dưới air; kiểm tra bằng binary + Ctrl+C. Tag: einvoice-go, pitfall.
 
 - [decision] Module path `github.com/pqan/einvoice` (khớp địa chỉ repo; bỏ `einvoice-go` ngắn). Tag: einvoice-go, decision.
 - [decision] Bỏ agent `docs-writer`: coder viết topic doc `docs/go/`, main session viết `docs/lessons/` + PLAN. Tag: einvoice-go, decision.
@@ -23,7 +29,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | - | ---------- | --- |
 | 01 | xong, chờ commit | [commit-01](lessons/commit-01-setup-tooling.md) |
 | 02 | xong, chờ commit | [commit-02](lessons/commit-02-go-modules-basics.md), [go/02](go/02-go-modules-and-layout.md) |
-| 03 | chưa làm |  |
+| 03 | xong, chờ commit | [commit-03](lessons/commit-03-init-go-module.md), [go/02](go/02-go-modules-and-layout.md), [go/04](go/04-web-layer.md) |
 | 04 | chưa làm |  |
 | 05 | chưa làm |  |
 | 06 | chưa làm |  |
@@ -90,8 +96,11 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - 2026-12-09 — **Commit 01:** copy bộ workflow từ `einvoice-spring-boot` sang Go: `CLAUDE.md`, `.claude/` (rules, skills, agents), `.githooks/`, tag memorygraph `einvoice-go`. Stack đề xuất: ServeMux (sau đó Gin ở 18a), mongo-driver v2, pgx + sqlc + goose, franz-go, grpc + buf, slog, DI thủ công.
 - 2026-12-09 — **Commit 02:** topic doc `docs/go/02-go-modules-and-layout.md` (modules, `go.mod`, `internal/`, toolchain, lab thật go1.27.4). Chốt module path `github.com/pqan/einvoice`; xoá agent `docs-writer` (coder viết topic doc, main viết lesson + PLAN).
 
+- 2026-12-09 — **Commit 03:** `go.mod` (`github.com/pqan/einvoice`, `go 1.27.4`), `go.sum`, service `services/invoice/cmd/invoice` (ServeMux, 3 probe `/health/liveness|readiness|startup` giống NestJS terminus, graceful shutdown), air ghim bằng `go get -tool`. Giữ Go 1.27.4.
+
 ## Review list
 
 - Xác nhận stack Go trước commit 03 (sqlc vs GORM, franz-go vs kafka-go). Đã chốt: Go thuần (ServeMux) trước, commit 18a đổi sang Gin, không dùng Fiber.
-- Nâng Go lên 1.27.5 (`winget upgrade GoLang.Go`) và ghi vào setup doc ở commit 03.
+- Go giữ 1.27.4 (quyết định ở commit 03, không nâng 1.27.5).
+- Commit 03: bạn tự chạy thử `go tool air` (sửa `main.go`, lưu, xem build lại) và `bin/invoice.exe` + Ctrl+C (xem log `shutting down`, `stopped`); coder chưa kiểm chứng được hai việc này.
 - Cài `golangci-lint` v2, `gofumpt` (xem [setup](setup/windows-dev-environment.md)) trước commit 05.

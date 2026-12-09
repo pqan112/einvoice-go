@@ -2,7 +2,7 @@
 
 > Commit 02 viết lý thuyết + bài tập (chạy trong thư mục tạm, chưa có `go.mod` trong repo). Commit 03/04/05/57/61 bổ sung code thật vào phần `Implementation` và `Important code`.
 >
-> Kiểm tra version (2026-12-09, nguồn https://go.dev/dl/): bản stable mới nhất `go1.27.5`; máy đang có `go1.27.4`. Nâng lên 1.27.5 ở commit 03 (`winget upgrade GoLang.Go`).
+> Kiểm tra version (2026-12-09, nguồn https://go.dev/dl/): bản stable mới nhất `go1.27.5`; máy đang có `go1.27.4`. Quyết định ở commit 03: giữ `go1.27.4`, không nâng (bản vá không thêm tính năng cần cho bài học; `winget` cũng lỗi nguồn trên máy này).
 
 ## Thuật ngữ (đọc trước)
 
@@ -160,12 +160,12 @@ bất kỳ package                    ──►  vòng import                   
 
 ## Important code
 
-Bài lab chạy trong thư mục tạm (ngoài repo). `go.mod` thật của repo sẽ giống thế này sau commit 03:
+Bài lab chạy trong thư mục tạm (ngoài repo). `go.mod` thật của repo sau commit 03 giống thế này (xem thêm mục "Commit 03" cuối file):
 
 ```text
 module github.com/pqan/einvoice
 
-go 1.27.5
+go 1.27.4
 ```
 
 ## Common mistakes
@@ -344,3 +344,57 @@ go.mod file. See 'go help get' for more information.
 ### Bài 5. Chạy `go help tool` và `go tool -n vet`; giải thích `tool` directive khác `go install` thế nào.
 
 ### Bài 6. So sánh `go.sum` ở Bài 1 với `pnpm-lock.yaml` trong `D:\workspace\einvoice`: dòng nào có version, dòng nào chỉ có hash? Vì sao Go chọn được version mà không cần lock?
+
+## Commit 03: go.mod thật
+
+`go mod init github.com/pqan/einvoice` (go1.27.4) in ra `go: creating new go.mod`, file chỉ có `module` và `go 1.27.4`, không có `toolchain`.
+
+Sau `go get -tool github.com/air-verse/air@v1.67.5`:
+
+```text
+module github.com/pqan/einvoice
+
+go 1.27.4
+
+tool github.com/air-verse/air
+
+require (
+	dario.cat/mergo v1.0.2 // indirect
+	github.com/air-verse/air v1.67.5 // indirect
+	... (8 dòng indirect nữa: brotli, fatih/color, fsnotify, godotenv, go-colorable, go-isatty, go-toml, x/sys)
+)
+```
+
+- `tool` ghim air; `require` đánh `// indirect` vì code service không import air.
+- Chạy: `go tool air` (dùng đúng version đã ghim, không cài global). Cấu hình ở `.air.toml` gốc repo.
+- Các dependency gián tiếp của air nằm chung `go.mod` với dependency của service (chấp nhận).
+
+### Q: go.sum là gì và tạo ra bằng cách nào? (câu hỏi của bạn trong buổi học)
+
+**go.sum là gì.** File khoá toàn vẹn: mỗi dòng là `<module> <version> h1:<hash>`. `h1:` là mã băm SHA-256 của nội dung module. Mỗi module thường có hai dòng: một cho mã nguồn, một cho file `go.mod` của nó (hậu tố `/go.mod`).
+
+```text
+github.com/air-verse/air v1.67.5 h1:...
+github.com/air-verse/air v1.67.5/go.mod h1:...
+```
+
+**Không tự viết go.sum.** Go tạo và cập nhật nó mỗi khi lệnh `go` cần tải module. Nó không có trước khi có dependency đầu tiên: ngay sau `go mod init`, `go.mod` có nhưng `go.sum` chưa có (commit 03 chỉ có `go.sum` sau `go get -tool air`).
+
+| Lệnh | Tác dụng lên go.sum |
+| ---- | ------------------- |
+| `go get <module>@<version>` | tải module, thêm hash |
+| `go get -tool <module>@<version>` | như trên, cho công cụ dev |
+| `go mod tidy` | thêm hash còn thiếu, xoá hash của module không dùng nữa |
+| `go build` / `go run` / `go test` | thêm hash còn thiếu nếu `go.mod` đã có module nhưng `go.sum` thiếu |
+| `go mod download` | tải mọi module trong `go.mod`, ghi hash |
+| `go mod verify` | băm lại cache, so với `go.sum`; không ghi gì |
+
+**Hash từ đâu ra.** Lần đầu thấy một module, Go tải về, tự băm, hỏi checksum DB (`sum.golang.org`, xem mục 2) xem hash đó có khớp với cả thế giới không, rồi mới ghi vào `go.sum`. Từ lần sau, nội dung tải về phải khớp dòng đã ghi, nếu không build báo `SECURITY ERROR`.
+
+**Làm lại từ đầu.** Xoá `go.sum` rồi chạy `go mod tidy` hoặc `go mod download` sẽ sinh lại đủ (cần mạng). Hash cuối cùng giống nhau vì Go chọn phiên bản theo `go.mod`, không theo `go.sum`.
+
+**Quy tắc**
+
+- Commit cả `go.mod` lẫn `go.sum`. Thiếu `go.sum` thì máy khác (CI, đồng đội) không kiểm tra được và có thể lỗi `missing go.sum entry`.
+- Không sửa tay. Hash sai thì dùng `go mod tidy`; không bao giờ xoá dòng để "qua" lỗi `SECURITY ERROR`, vì đó là dấu hiệu nội dung module bị đổi.
+- Khác `pnpm-lock.yaml`/`package-lock.json` bên NestJS: file lock của Node *chọn* phiên bản (cây phụ thuộc chính xác). `go.sum` *không chọn* gì, chỉ kiểm chứng. Phiên bản do `go.mod` quyết định (thuật toán MVS: chọn phiên bản tối thiểu thoả mọi yêu cầu).
