@@ -1,0 +1,52 @@
+#!/bin/sh
+# Tracked pre-commit hook. One-time install: git config core.hooksPath .githooks
+# 1. gofumpt (+ goimports rules) on staged Go files, re-stage them (failure blocks the commit)
+# 2. go vet ./... (failure blocks the commit)
+# 3. refresh graphify + memorygraph export (failure only warns, never blocks)
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.go')
+
+if [ -n "$staged" ]; then
+    partial=$(for f in $staged; do git diff --name-only -- "$f"; done)
+    if [ -n "$partial" ]; then
+        echo "pre-commit: these staged Go files also have unstaged changes:" >&2
+        echo "$partial" >&2
+        echo "Stage them fully or stash the rest, then commit again." >&2
+        exit 1
+    fi
+    if command -v golangci-lint >/dev/null 2>&1; then
+        # shellcheck disable=SC2086
+        golangci-lint fmt $staged || {
+            echo "pre-commit: golangci-lint fmt failed, commit blocked." >&2
+            exit 1
+        }
+        # shellcheck disable=SC2086
+        git add -- $staged
+    else
+        echo "pre-commit: warning, golangci-lint not found, format skipped." >&2
+    fi
+    go vet ./... || {
+        echo "pre-commit: go vet failed, commit blocked." >&2
+        exit 1
+    }
+fi
+
+if [ -x .venv/Scripts/graphify ]; then
+    timeout 120 .venv/Scripts/graphify update . >/dev/null 2>&1 \
+        || echo "pre-commit: warning, graphify update failed or timed out (not blocking)." >&2
+else
+    echo "pre-commit: warning, .venv/Scripts/graphify not found, skipped." >&2
+fi
+
+if command -v memorygraph >/dev/null 2>&1; then
+    mkdir -p memorygraph-out
+    { timeout 30 memorygraph export --format json --output memorygraph-out/memories.json >/dev/null 2>&1 \
+        && .venv/Scripts/python.exe .githooks/filter-memories.py memorygraph-out/memories.json; } \
+        || echo "pre-commit: warning, memorygraph export failed or timed out (not blocking)." >&2
+else
+    echo "pre-commit: warning, memorygraph not found, skipped." >&2
+fi
+
+exit 0

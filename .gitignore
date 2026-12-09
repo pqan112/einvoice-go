@@ -1,0 +1,36 @@
+# go build output
+/bin/
+*.exe
+*.test
+*.out
+coverage.*
+go.work
+go.work.sum
+
+# env / secrets
+.env
+.env.*
+!.env.example
+
+# python tooling (graphify)
+.venv/
+__pycache__/
+
+# graphify output (rebuilt locally)
+graphify-out/
+
+# memorygraph export (local only)
+memorygraph-out/
+
+# claude local overrides
+.claude/settings.local.json
+
+# plan files passed between agents (per commit, throwaway)
+.claude/tmp/
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

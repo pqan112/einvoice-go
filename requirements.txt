@@ -1,0 +1,2 @@
+# Python tooling for Claude Code (not used by the app). Install: uv venv .venv --python 3.13 && uv pip install --python .venv/Scripts/python.exe -r requirements.txt
+graphifyy==0.9.123

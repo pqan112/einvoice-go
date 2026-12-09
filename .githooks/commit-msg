@@ -1,0 +1,15 @@
+#!/bin/sh
+# Tracked commit-msg hook: checks "<type>/<scope>: <subject>" (same rules as the NestJS commitlint).
+# One-time install: git config core.hooksPath .githooks
+# Missing venv only warns, never blocks (team members may use other tools).
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+py=.venv/Scripts/python.exe
+if [ ! -x "$py" ]; then
+    echo "commit-msg: WARNING, $py not found, commit message NOT checked." >&2
+    echo "Create the venv: see docs/setup/windows-dev-environment.md" >&2
+    exit 0
+fi
+
+exec "$py" .githooks/check-commit-msg.py "$1"

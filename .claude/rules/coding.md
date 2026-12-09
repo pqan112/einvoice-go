@@ -1,0 +1,44 @@
+---
+paths:
+  - '**/*.go'
+  - '**/go.mod'
+  - '**/*.proto'
+  - '**/*.sql'
+---
+
+# Coding rules (Go)
+
+- Read the `code-simplifier` skill before writing or refactoring code. Follow the existing structure and conventions; prefer simple code over new abstractions or layers.
+
+- Standard library first (web: `net/http` + `ServeMux` until commit 18a, then Gin; keep handlers thin, logic in services, no `http` types in services, so the migration stays small). Every new dependency: say why in the commit-start plan; no dependency for a few lines.
+- Accept interfaces, return structs. Define an interface in the package that **uses** it, small (1–3 methods). No interface "for later" and no interface with one implementation unless a test or a boundary needs it.
+- Dependency injection by constructor (`NewService(repo Repo, log *slog.Logger) *Service`). Wire everything in `main.go`. No globals, no `init()` for wiring.
+- Config: one typed struct per service loaded from env, validated at startup (fail fast). No `os.Getenv` scattered in code.
+- Validate input at the edge (decode → validate struct tags → call service).
+- Errors: return `error`, never panic for expected failures. Wrap with `fmt.Errorf("create invoice: %w", err)`. Domain errors are sentinel values or typed errors checked with `errors.Is/As`. One error middleware/helper maps them to RFC 9457 `application/problem+json`.
+- `context.Context` first parameter, named `ctx`. Respect cancellation and timeouts on every outbound call (HTTP, DB, Kafka, gRPC).
+- Logging with `log/slog` (structured key/values), logger injected. Never log secrets or full request bodies.
+- Goroutines: every goroutine has an owner and a way to stop (`errgroup`, context). No fire-and-forget.
+- No `interface{}`/`any` where a real type exists. Generics only when they remove real duplication.
+- Package by feature inside a service: `services/<svc>/internal/<feature>` (handler, service, repository, dto together). Package names short, lowercase, no `util`/`common` junk drawers.
+- Service-to-service HTTP calls: only through the typed client in `libs/<svc>-api`. Business code never builds `http.NewRequest` by hand.
+- Shared HTTP client config (timeouts, transport, headers, logging round-tripper) lives once in `libs/httpclient`. Never use `http.DefaultClient` (no timeout).
+- External providers (Stripe, Cloudinary): official SDK, no hand-written HTTP.
+- Shared code goes in `libs/` only when two or more services use it.
+- Format with `gofumpt`; lint with `golangci-lint`. Exported names have a doc comment only when the name is not enough.
+
+## Layout
+
+```text
+go.mod          one module for the whole repo
+libs/           shared code (config, httpx, logx, problem, httpclient, ...)
+proto/          .proto contracts for gRPC (buf)
+services/       bff, invoice, product, user-access, authorizer, pdf-generator, media, mail
+                each: cmd/<name>/main.go (wiring only) + internal/<feature>/
+docker/         compose files and infra config
+docs/           PLAN.md, lessons/, go/, setup/
+```
+
+## Testing focus
+
+No tests before commits 53–54. Then test what has learning value: table-driven service tests, handlers with `httptest`, repositories with `testcontainers-go`, saga steps and compensation, Kafka consumers, gRPC contracts.
