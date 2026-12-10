@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/pqan/einvoice/libs/health"
+	"github.com/pqan/einvoice/libs/openapi"
+	"github.com/pqan/einvoice/services/bff/internal/apidocs"
 	"github.com/pqan/einvoice/services/bff/internal/config"
 	"github.com/pqan/einvoice/services/bff/internal/proxy"
 )
@@ -36,6 +38,9 @@ func main() {
 
 	mux := http.NewServeMux()
 	health.Register(mux)
+	if cfg.DocsEnabled {
+		openapi.Register(mux, apiPrefix, "eInvoice bff API", apidocs.Spec)
+	}
 
 	// /api/invoices and /api/invoices/... reach invoice as /invoices and /invoices/...
 	invoiceProxy := http.StripPrefix(apiPrefix, proxy.New(cfg.InvoiceURL, logger))

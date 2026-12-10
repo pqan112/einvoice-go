@@ -165,3 +165,64 @@ level=ERROR msg="proxy error" method=GET path=/invoices target=http://localhost:
 
 - Khối server + graceful shutdown giờ lặp ở hai `main.go`; chưa tách (cân nhắc khi có service thứ 3).
 - Air chỉ theo dõi invoice; bff chạy bằng `go run ./services/bff/cmd/bff`.
+
+## Commit 09: OpenAPI
+
+### Thuật ngữ (đọc trước)
+
+- **OpenAPI**: một file (YAML/JSON) mô tả API: đường dẫn, tham số, response. Giống bản vẽ của một ngôi nhà: máy đọc được.
+- **Swagger UI**: trang web đọc file OpenAPI và cho bấm thử ("Try it out"). Giống `@nestjs/swagger` ở bản NestJS.
+- **Spec-first**: viết file spec bằng tay trước, code theo sau. Ngược lại là code-first (sinh spec từ code).
+- **`go:embed`**: chỉ thị biên dịch, nhúng file vào binary. Chạy xong không cần file ngoài, không lỗi "file not found" lúc runtime.
+- **`html/template`**: template của thư viện chuẩn, tự escape giá trị theo ngữ cảnh (HTML, JS).
+- **YAML**: định dạng văn bản dùng thụt đầu dòng thay cho ngoặc `{}`. Dễ đọc và dễ viết tay hơn JSON, nên spec viết bằng YAML.
+- **`components.schemas`**: kho chứa các mô tả kiểu dữ liệu dùng chung trong spec (ví dụ `HealthResponse`). Giống khai báo `struct` một lần, dùng nhiều chỗ.
+- **`$ref`**: con trỏ tới một mục trong spec, ví dụ `$ref: "#/components/schemas/HealthResponse"`. Giống gọi tên một kiểu đã khai báo thay vì chép lại.
+- **CDN (unpkg)**: server công cộng host sẵn file JS/CSS; trình duyệt tải từ đó.
+
+### Làm gì
+
+- `libs/openapi.Register(mux, prefix, title, spec)` thêm `GET <prefix>/openapi.yaml` và `GET <prefix>/docs`.
+- Mỗi service có `internal/apidocs/openapi.yaml` + `apidocs.go` (`//go:embed openapi.yaml`). Spec mô tả 3 health probe với `components.schemas` và `$ref`.
+- invoice: `/openapi.yaml`, `/docs`. bff: `/api/openapi.yaml`, `/api/docs`.
+- `DOCS_ENABLED` (mặc định `true`) trong `libs/config.Base`; `main.go` chỉ gọi `Register` khi bật.
+- `.air.toml`: thêm `yaml` vào `include_ext` vì YAML được nhúng lúc build, sửa file phải build lại.
+
+### Kết quả (tóm tắt)
+
+```text
+$ curl -si localhost:8081/openapi.yaml
+HTTP/1.1 200 OK
+Content-Type: application/yaml
+
+openapi: 3.1.0
+
+$ curl -si localhost:8081/docs     # 200 text/html, chứa:
+<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui.css">
+SwaggerUIBundle({url: "/openapi.yaml", dom_id: "#swagger-ui"});
+
+$ curl -si localhost:8080/api/openapi.yaml   -> 200 application/yaml
+$ curl -si localhost:8080/api/docs           -> 200
+$ curl -si localhost:8080/docs               -> 404 (docs chỉ dưới /api)
+$ curl -si -X POST localhost:8081/docs       -> 405
+
+DOCS_ENABLED=false: openapi.yaml 404, docs 404, health/liveness 200
+```
+
+### Lựa chọn đã bỏ
+
+- **huma v2**: code-first giống `@nestjs/swagger`, nhưng là framework: đổi kiểu handler, tự lo validation và lỗi, chiếm bài của commit 12, 13, 18a.
+- **swaggo/swag**: chỉ ra Swagger 2.0, cần comment + `swag init` (sinh code, ngoài quy tắc).
+- **oapi-codegen**: sinh code từ spec; handler interface cạnh tranh với commit 18a.
+- Nhúng file swagger-ui-dist vào repo (~1.5 MB): không cần.
+
+### So với NestJS
+
+- NestJS dùng decorator, spec sinh từ code, không bao giờ lệch. Go bản này viết tay: dễ lệch, không có gì kiểm tra. Xem lại ở commit 20 (DTO thật).
+- Guard `if (appConfig.isDev) return` của NestJS bị ngược (tắt Swagger ở dev); commit 10 của họ sửa. Ở đây không sao chép lỗi đó.
+- Chưa có bearer security scheme: thêm ở commit 27 (Keycloak).
+
+### Cần nhớ
+
+- Trang `/docs` cần internet (CDN); `/openapi.yaml` thì không.
+- Optional editor.swagger.io check: chưa làm; chưa xem trong trình duyệt.

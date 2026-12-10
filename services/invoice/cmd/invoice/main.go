@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/pqan/einvoice/libs/health"
+	"github.com/pqan/einvoice/libs/openapi"
+	"github.com/pqan/einvoice/services/invoice/internal/apidocs"
 	"github.com/pqan/einvoice/services/invoice/internal/config"
 )
 
@@ -31,6 +33,9 @@ func main() {
 
 	mux := http.NewServeMux()
 	health.Register(mux)
+	if cfg.DocsEnabled {
+		openapi.Register(mux, "", "eInvoice invoice API", apidocs.Spec)
+	}
 
 	srv := &http.Server{
 		Addr:              addr,

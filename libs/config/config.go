@@ -20,6 +20,7 @@ type Base struct {
 	AppName         string        `env:"APP_NAME,required,notEmpty"`
 	LogLevel        string        `env:"LOG_LEVEL"        envDefault:"info" validate:"oneof=debug info warn error"`
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"  validate:"min=1s"`
+	DocsEnabled     bool          `env:"DOCS_ENABLED"     envDefault:"true"`
 }
 
 // Load reads envFile if it exists, then parses and validates the environment into T.

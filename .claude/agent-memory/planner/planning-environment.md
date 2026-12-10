@@ -15,4 +15,7 @@ metadata:
 - Files copied from the Spring project (.githooks, scripts) can keep Spring constants: grep them for "spring" when planning a commit that touches them.
 - Verified 2026-12-10: caarlos0/env/v11 v11.4.2 (no .env loading), validator/v10 v10.30.6, godotenv v1.5.1 (latest, feature complete). memorygraph MCP still absent in planner runs.
 - Verify lib behaviour offline: scratch module in scratchpad with `GOFLAGS=-mod=mod GOPROXY=off` uses the module cache (go mod tidy errors about testify are harmless). Verified 2026-12-10: env v11 parses embedded structs and `*url.URL`; validator dives into embedded structs.
+- Versions without a researcher also via npm: `curl https://registry.npmjs.org/<pkg>/latest` (e.g. swagger-ui-dist 5.36.0 on 2026-12-10).
+- Library-choice commits: check the choice against later roadmap rows (commit-specs.md). A framework-ish lib (e.g. huma) can take over later lessons (12 envelope, 13 problem+json, 18a Gin). Rejected huma/swaggo in commit 09 plan for this reason.
+- NestJS commits sometimes hold bugs fixed one commit later (e.g. ae9b3e5 `if (isDev) return` inverted, fixed f57f2d4): read the next NestJS commit's stat too.
 - `go run` and air run from the repo root: any relative path (e.g. per-service .env) is relative to the root, not the service folder.

@@ -1,0 +1,90 @@
+openapi: 3.1.0
+info:
+  title: eInvoice invoice API
+  version: v1
+tags:
+  - name: health
+paths:
+  /health/liveness:
+    get:
+      tags: [health]
+      operationId: liveness
+      summary: Is the process alive and not leaking memory?
+      responses:
+        "200":
+          description: Heap is under the limit.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: A check is down.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /health/readiness:
+    get:
+      tags: [health]
+      operationId: readiness
+      summary: Can the service take traffic?
+      responses:
+        "200":
+          description: All dependencies are up.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: A dependency is down.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /health/startup:
+    get:
+      tags: [health]
+      operationId: startup
+      summary: Has the service finished booting?
+      responses:
+        "200":
+          description: Started.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartupResponse"
+components:
+  schemas:
+    HealthIndicator:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [up, down]
+    HealthResponse:
+      type: object
+      required: [status, info, error, details]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        info:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/HealthIndicator"
+        error:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/HealthIndicator"
+        details:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/HealthIndicator"
+    StartupResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
