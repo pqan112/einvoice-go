@@ -226,3 +226,69 @@ DOCS_ENABLED=false: openapi.yaml 404, docs 404, health/liveness 200
 
 - Trang `/docs` cần internet (CDN); `/openapi.yaml` thì không.
 - Optional editor.swagger.io check: chưa làm; chưa xem trong trình duyệt.
+
+## Commit 10: docs của mọi service qua bff
+
+### Thuật ngữ (đọc trước)
+
+- **Topbar / `urls` (Swagger UI)**: thanh trên cùng của Swagger UI có ô chọn "Select a definition". Option `urls: [{name, url}]` là danh sách spec trong ô đó. Giống một cuốn sách có nhiều mục lục: bấm tên để mở spec tương ứng.
+- **Preset và layout**: preset là gói plugin dựng sẵn của Swagger UI; layout là bố cục trang. Topbar chỉ có trong `StandaloneLayout` (cần `SwaggerUIStandalonePreset`). `swagger-ui-bundle.js` đứng một mình dùng `BaseLayout`, không có topbar nên option `urls` bị bỏ qua.
+- **Ngữ cảnh JS của `html/template`**: template biết giá trị đang nằm trong thẻ `<script>`, nên tự mã hóa slice struct thành JSON (theo json tag) và escape an toàn. Không cần tự ghép chuỗi JS.
+- **Variadic (`more ...Link`)**: tham số cuối nhận 0 hay nhiều giá trị. invoice không truyền gì nên `main.go` của invoice không đổi chữ ký gọi.
+- **CORS**: trình duyệt chặn trang ở `localhost:8080` gọi sang `localhost:8081` nếu server không cho phép.
+
+### Làm gì
+
+- `libs/openapi`: thêm type `Link{Name, URL}` (json tag `name`, `url`) và `Register(mux, prefix, title, spec, more ...Link)`. Trang luôn render với `urls` và `StandaloneLayout`, kể cả khi chỉ có một spec. Spec của chính service đứng đầu danh sách, nên là spec mặc định.
+- bff `main.go`: tạo `invoiceProxy` một lần, dùng cho `/api/invoices...` và cho route docs. Trong `if cfg.DocsEnabled`: `Register(..., openapi.Link{"eInvoice invoice API", "/api/docs/invoice/openapi.yaml"})` và `GET /api/docs/invoice/openapi.yaml` đi qua `http.StripPrefix("/api/docs/invoice", invoiceProxy)` để tới invoice dưới dạng `/openapi.yaml`.
+- Log khởi động (cả bff và invoice, chỉ khi `DOCS_ENABLED=true`): `api docs available url=http://localhost:<PORT>/api/docs` (bff) và `.../docs` (invoice).
+
+### Vì sao bff proxy spec của invoice
+
+Trình duyệt chỉ nói chuyện với bff. Trong Docker chỉ bff public, trình duyệt không với tới `invoice:8081`. Gọi thẳng sang cổng khác còn cần CORS. Nên bff chuyển tiếp file spec bằng reverse proxy đã có từ commit 08.
+
+### Kết quả thật (invoice cổng 18081, bff cổng 18080)
+
+```text
+level=INFO msg="api docs available" url=http://localhost:18081/docs
+level=INFO msg="api docs available" url=http://localhost:18080/api/docs
+
+$ curl -si localhost:18080/api/docs/invoice/openapi.yaml
+HTTP/1.1 200 OK
+Content-Type: application/yaml
+openapi: 3.1.0
+info:
+  title: eInvoice invoice API
+
+$ curl -s localhost:18080/api/docs      # phần script, html/template render:
+<script src="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui-standalone-preset.js"></script>
+urls: [{"name":"eInvoice bff API","url":"/api/openapi.yaml"},{"name":"eInvoice invoice API","url":"/api/docs/invoice/openapi.yaml"}],
+layout: "StandaloneLayout"
+
+$ curl -s localhost:18081/docs
+urls: [{"name":"eInvoice invoice API","url":"/openapi.yaml"}],
+
+POST /api/docs/invoice/openapi.yaml            -> 405
+tắt invoice, GET /api/docs/invoice/openapi.yaml -> 502
+bff DOCS_ENABLED=false: /api/docs 404, /api/docs/invoice/openapi.yaml 404, /api/invoices vẫn proxy (404 từ invoice)
+```
+
+Chưa xem trong trình duyệt (cần internet cho CDN): hãy mở `http://localhost:8080/api/docs` và đổi ô dropdown giữa hai spec.
+
+### Lựa chọn đã bỏ
+
+- **Gộp hai spec thành một lúc runtime**: cần thư viện YAML, viết lại path (`/invoices` thành `/api/invoices`), xử lý trùng `components`. Quá nhiều cho bài này.
+- **Chép tay path của invoice vào spec của bff**: invoice chưa có route nghiệp vụ tới commit 20, và hai bản sẽ lệch nhau.
+- **`<select>` HTML tự viết**: thêm JS tự bảo trì, trong khi Swagger UI có sẵn.
+- **`urls: [{url: "http://localhost:8081/openapi.yaml"}]`**: hỏng trong Docker và bị CORS chặn.
+
+### Pitfall
+
+- **"Try it out" của spec invoice trên trang bff gọi nhầm bff**: spec invoice không có `servers`, nên Swagger UI gọi origin của trang, tức `localhost:8080/health/liveness` (health của bff, không phải của invoice). Chấp nhận tới commit 20 (route `/invoices` đầu tiên), khi đó cân nhắc thêm `servers`.
+- Nếu invoice có `DOCS_ENABLED=false`, entry invoice trong dropdown báo "Failed to load API definition" (invoice trả 404). Invoice tắt hẳn thì bff trả 502.
+- `DOCS_ENABLED` của bff cũng tắt luôn route proxy spec.
+
+### So với NestJS
+
+- Commit tương ứng `f57f2d4` chỉ sửa guard `isDev` bị ngược trong `apps/bff/src/bootstrap/setup-swagger.ts` và thêm log "Document is running on". Go đã tránh lỗi đó từ commit 09 nhờ `DOCS_ENABLED`.
+- NestJS: bff có controller riêng nên một `SwaggerModule` document là đủ (xem `libs/configuration/src/lib/swagger.config.ts`, `setupSwagger(app, title)` ở `<prefix>/docs`). Go: route invoice nằm ở service invoice, nên bff phải hiển thị thêm spec của invoice. Đây là phần riêng của Go.

@@ -8,7 +8,8 @@ import (
 )
 
 // pageHTML loads Swagger UI from the unpkg CDN (version pinned), so the browser needs internet.
-// html/template escapes Title in HTML and SpecURL in the JavaScript string.
+// html/template escapes Title in HTML and turns URLs into a JSON array in the JavaScript context.
+// The standalone preset and StandaloneLayout add the topbar with the spec dropdown (urls).
 const pageHTML = `<!DOCTYPE html>
 <html>
 <head>
@@ -19,8 +20,15 @@ const pageHTML = `<!DOCTYPE html>
 <body>
   <div id="swagger-ui"></div>
   <script src="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"></script>
+  <script src="https://unpkg.com/swagger-ui-dist@5.36.0/swagger-ui-standalone-preset.js"></script>
   <script>
-    SwaggerUIBundle({url: {{.SpecURL}}, dom_id: "#swagger-ui"});
+    SwaggerUIBundle({
+      urls: {{.URLs}},
+      dom_id: "#swagger-ui",
+      presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
+      plugins: [SwaggerUIBundle.plugins.DownloadUrl],
+      layout: "StandaloneLayout"
+    });
   </script>
 </body>
 </html>
@@ -29,9 +37,17 @@ const pageHTML = `<!DOCTYPE html>
 // page is parsed once. A parse error is a programmer error, so Must panics at start-up.
 var page = template.Must(template.New("docs").Parse(pageHTML))
 
+// Link is one entry of the Swagger UI spec dropdown. The json tags match the Swagger UI "urls" option.
+type Link struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
 // Register adds GET <prefix>/openapi.yaml (the raw spec) and GET <prefix>/docs (Swagger UI) to mux.
-func Register(mux *http.ServeMux, prefix, title string, spec []byte) {
+// The page lists this spec first, then the extra specs in more (for example another service's spec).
+func Register(mux *http.ServeMux, prefix, title string, spec []byte, more ...Link) {
 	specURL := prefix + "/openapi.yaml"
+	links := append([]Link{{Name: title, URL: specURL}}, more...)
 
 	mux.HandleFunc("GET "+specURL, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/yaml")
@@ -41,7 +57,10 @@ func Register(mux *http.ServeMux, prefix, title string, spec []byte) {
 	mux.HandleFunc("GET "+prefix+"/docs", func(w http.ResponseWriter, _ *http.Request) {
 		// Render into a buffer first so a template error can still become a 500.
 		var buf bytes.Buffer
-		data := struct{ Title, SpecURL string }{title, specURL}
+		data := struct {
+			Title string
+			URLs  []Link
+		}{title, links}
 		if err := page.Execute(&buf, data); err != nil {
 			http.Error(w, "render docs page", http.StatusInternalServerError)
 			return

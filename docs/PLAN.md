@@ -4,12 +4,15 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** (chưa bắt đầu — 09 chờ commit)
-- **Commit tiếp theo:** 10 — route invoice API docs qua bff.
+- **Commit đang làm:** (chưa bắt đầu — 10 chờ commit)
+- **Commit tiếp theo:** 11 — setup HTTP middleware.
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 10: docs bff dùng Swagger UI `urls` (dropdown bff | invoice), spec invoice proxy qua `/api/docs/invoice/openapi.yaml`, không gộp spec; log URL docs đầy đủ lúc khởi động ở cả hai service. Tag: einvoice-go, decision.
+- [pitfall] Commit 10: dropdown cần `swagger-ui-standalone-preset.js` + `StandaloneLayout`; "Try it out" spec invoice gọi về origin bff (sửa ở commit 20); Git Bash `$!` không phải PID Windows. Tag: einvoice-go, pitfall.
 
 - [decision] Commit 09: OpenAPI spec-first viết tay (`openapi.yaml` + `go:embed`), `libs/openapi.Register`, Swagger UI từ unpkg CDN ghim 5.36.0, `DOCS_ENABLED` mặc định true; bỏ huma v2.41.0 / swaggo v1.16.6 / oapi-codegen v2.9.0; bearer scheme để commit 27; xem lại drift spec ở commit 20. Tag: einvoice-go, decision.
 - [pitfall] Commit 09: sửa file bằng python làm LF→CRLF, `grep $'\r'` có thể báo 0 sai, kiểm bằng `wc -c` vs `tr -d '\r' | wc -c`; NestJS `if (appConfig.isDev) return` tắt Swagger ở dev (ngược). Tag: einvoice-go, pitfall.
@@ -52,8 +55,8 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 06 | xong | [commit-06](lessons/commit-06-commit-msg-hook.md), [go/02](go/02-go-modules-and-layout.md) |
 | 07 | xong | [commit-07](lessons/commit-07-typed-config.md), [go/03](go/03-configuration.md), [go/02](go/02-go-modules-and-layout.md) |
 | 08 | xong | [commit-08](lessons/commit-08-bff-shared-config.md), [go/03](go/03-configuration.md), [go/04](go/04-web-layer.md), [go/02](go/02-go-modules-and-layout.md) |
-| 09 | xong, chờ commit | [commit-09](lessons/commit-09-openapi-docs.md), [go/04](go/04-web-layer.md) |
-| 10 | chưa làm |  |
+| 09 | xong | [commit-09](lessons/commit-09-openapi-docs.md), [go/04](go/04-web-layer.md) |
+| 10 | xong, chờ commit | [commit-10](lessons/commit-10-bff-docs-aggregate.md), [go/04](go/04-web-layer.md) |
 | 11 | chưa làm |  |
 | 12 | chưa làm |  |
 | 13 | chưa làm |  |
@@ -126,10 +129,13 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 
 - 2026-12-10 — **Commit 09:** OpenAPI 3.1 viết tay mỗi service (`internal/apidocs`, `go:embed`), `libs/openapi.Register` (`/openapi.yaml` + `/docs` Swagger UI qua CDN), `DOCS_ENABLED`. Không thêm dependency Go; bỏ huma/swaggo/oapi-codegen.
 
+- 2026-12-10 — **Commit 10:** `libs/openapi.Register` nhận thêm `Link`; trang `/api/docs` của bff có dropdown bff | invoice (spec invoice proxy qua `/api/docs/invoice/openapi.yaml`); log URL docs lúc khởi động ở bff và invoice.
+
 ## Review list
 
 - Xác nhận stack Go trước commit 03 (sqlc vs GORM, franz-go vs kafka-go). Đã chốt: Go thuần (ServeMux) trước, commit 18a đổi sang Gin, không dùng Fiber.
 - Commit 09: mở `http://localhost:8081/docs` và `http://localhost:8080/api/docs` trên trình duyệt (cần internet), bấm "Try it out" liveness; dán YAML vào editor.swagger.io; coder chưa kiểm hai việc này. Air của bạn đang giữ 8081 nên kiểm `DOCS_ENABLED=false` chạy trên 18081.
+- Commit 10: mở `http://localhost:8080/api/docs` trên trình duyệt, đổi spec bằng dropdown; "Try it out" của spec invoice gọi về bff (giới hạn đã biết, sửa ở commit 20). Coder chưa kiểm dropdown trên trình duyệt.
 - Go giữ 1.27.4 (quyết định ở commit 03, không nâng 1.27.5).
 - Commit 08: restart air nếu invoice bị tắt (coder `taskkill` theo tên); tự kiểm `curl -i localhost:8080/api/invoices` → 404 khi invoice chạy; đoạn server + shutdown lặp ở hai `main.go`.
 - Commit 03: bạn tự chạy thử `go tool air` (sửa `main.go`, lưu, xem build lại) và `bin/invoice.exe` + Ctrl+C (xem log `shutting down`, `stopped`); coder chưa kiểm chứng được hai việc này.

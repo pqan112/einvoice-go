@@ -36,16 +36,22 @@ func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.SlogLevel()}))
 	addr := ":" + strconv.Itoa(cfg.Port)
 
+	invoiceProxy := proxy.New(cfg.InvoiceURL, logger)
+
 	mux := http.NewServeMux()
 	health.Register(mux)
 	if cfg.DocsEnabled {
-		openapi.Register(mux, apiPrefix, "eInvoice bff API", apidocs.Spec)
+		// The browser only reaches bff (in Docker invoice is private, and a call to another port needs CORS),
+		// so bff forwards the invoice spec: /api/docs/invoice/openapi.yaml reaches invoice as /openapi.yaml.
+		invoiceDocs := apiPrefix + "/docs/invoice"
+		openapi.Register(mux, apiPrefix, "eInvoice bff API", apidocs.Spec,
+			openapi.Link{Name: "eInvoice invoice API", URL: invoiceDocs + "/openapi.yaml"})
+		mux.Handle("GET "+invoiceDocs+"/openapi.yaml", http.StripPrefix(invoiceDocs, invoiceProxy))
 	}
 
 	// /api/invoices and /api/invoices/... reach invoice as /invoices and /invoices/...
-	invoiceProxy := http.StripPrefix(apiPrefix, proxy.New(cfg.InvoiceURL, logger))
-	mux.Handle(apiPrefix+"/invoices", invoiceProxy)
-	mux.Handle(apiPrefix+"/invoices/", invoiceProxy)
+	mux.Handle(apiPrefix+"/invoices", http.StripPrefix(apiPrefix, invoiceProxy))
+	mux.Handle(apiPrefix+"/invoices/", http.StripPrefix(apiPrefix, invoiceProxy))
 
 	srv := &http.Server{
 		Addr:              addr,
@@ -61,6 +67,9 @@ func main() {
 	errCh := make(chan error, 1)
 	go func() {
 		logger.Info("listening", "service", cfg.AppName, "addr", addr, "invoice_url", cfg.InvoiceURL.String())
+		if cfg.DocsEnabled {
+			logger.Info("api docs available", "url", "http://localhost"+addr+apiPrefix+"/docs")
+		}
 		errCh <- srv.ListenAndServe()
 	}()
 

@@ -51,6 +51,9 @@ func main() {
 	errCh := make(chan error, 1)
 	go func() {
 		logger.Info("listening", "service", cfg.AppName, "addr", addr)
+		if cfg.DocsEnabled {
+			logger.Info("api docs available", "url", "http://localhost"+addr+"/docs")
+		}
 		errCh <- srv.ListenAndServe()
 	}()
 

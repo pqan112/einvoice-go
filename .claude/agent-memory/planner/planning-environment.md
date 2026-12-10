@@ -19,3 +19,5 @@ metadata:
 - Library-choice commits: check the choice against later roadmap rows (commit-specs.md). A framework-ish lib (e.g. huma) can take over later lessons (12 envelope, 13 problem+json, 18a Gin). Rejected huma/swaggo in commit 09 plan for this reason.
 - NestJS commits sometimes hold bugs fixed one commit later (e.g. ae9b3e5 `if (isDev) return` inverted, fixed f57f2d4): read the next NestJS commit's stat too.
 - `go run` and air run from the repo root: any relative path (e.g. per-service .env) is relative to the root, not the service folder.
+- Swagger UI multi-spec dropdown (`urls`) needs the Topbar: `swagger-ui-standalone-preset.js` + `layout: "StandaloneLayout"` (bundle alone = BaseLayout, ignores `urls`). Config docs: raw.githubusercontent.com/swagger-api/swagger-ui/v<ver>/docs/usage/configuration.md.
+- Roadmap commits whose NestJS counterpart is a tiny fix (e.g. f57f2d4) need a Go-specific scope taken from the commit-specs Notes column.
