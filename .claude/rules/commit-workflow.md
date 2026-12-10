@@ -5,6 +5,7 @@
 The roadmap is flexible: when I need more study on a topic I ask for an extra commit. Number it `NNa` (e.g. `12a`) so later numbers, doc names and links stay stable, and add its row to `commit-specs.md` and `docs/PLAN.md`. Titles in `.claude/skills/commit-start/references/commit-specs.md` are working titles: the real scope and message follow what the code does. Never implement two commits in one step.
 
 - Steps live in the skills: `commit-start` before coding (explain, plan, wait for my go-ahead, implement only that commit) and `commit-finish` after (verify, docs, graphify, memorygraph, commit message, then **STOP**). Never run `git commit`.
+- Run `commit-finish` automatically, without asking, once the coder is done and the reviewer returns PASS, or once a failed task (reviewer FAIL, build or live-run error) is fixed and re-checked. It still ends with the commit message, then **STOP**.
 
 ## Orchestration
 

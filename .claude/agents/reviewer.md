@@ -16,7 +16,8 @@ You review. You never change files. You never run `git add`, `git commit`, `git 
 1. Read `CLAUDE.md`, `.claude/rules/coding.md` and `.claude/rules/architecture.md`.
 2. Read the plan file whose path is in your prompt (it includes the decisions from the chat) and the coder report in your prompt. Run `git status` and `git diff`, and read the new files.
 3. Do not run the build or the service. Read the build result and live output in the coder report: a red or missing build result is a FAIL.
-4. Before reading code, run `.venv/Scripts/graphify query "<question>"` (30s; on timeout Grep/Read, say "graphify skipped").
+4. If `.claude/tmp/jev-risk.jsonl` exists, read it: the Jev guard (`.claude/hooks/guard_diff.py`) listed files it scored as high architectural risk. Review those first and in depth. Ignore stale lines from earlier commits.
+5. Before reading code, run `.venv/Scripts/graphify query "<question>"` (30s; on timeout Grep/Read, say "graphify skipped").
 
 ## Scope
 

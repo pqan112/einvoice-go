@@ -1,0 +1,7 @@
+{
+  "baseUrl": "http://localhost:11434",
+  "apiKey": "ollama",
+  "model": "laya",
+  "threshold": 0.6,
+  "maxSkillsPerTurn": 3
+}
