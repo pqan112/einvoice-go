@@ -60,7 +60,7 @@
           {
             "type": "command",
             "command": "python .claude/hooks/route_skills.py",
-            "timeout": 20
+            "timeout": 15
           }
         ]
       }
@@ -72,7 +72,7 @@
           {
             "type": "command",
             "command": "python .claude/hooks/guard_diff.py",
-            "timeout": 20
+            "timeout": 15
           }
         ]
       }

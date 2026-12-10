@@ -2,9 +2,32 @@
 # Tracked pre-commit hook. One-time install: git config core.hooksPath .githooks
 # 1. golangci-lint fmt (gofumpt + goimports) on staged Go files, re-stage them (failure blocks the commit)
 # 2. golangci-lint run on the whole module (failure blocks the commit); without golangci-lint: go vet ./...
-# 3. refresh graphify + memorygraph export (failure only warns, never blocks)
+# 3. refresh graphify + memorygraph export in parallel with step 1-2 (failure only warns, never blocks)
 
 cd "$(git rev-parse --show-toplevel)" || exit 1
+
+# Slow, non-blocking jobs run in the background while lint runs; we wait for them at the end.
+(
+    if [ -x .venv/Scripts/graphify ]; then
+        timeout 30 .venv/Scripts/graphify update . >/dev/null 2>&1 \
+            || echo "pre-commit: warning, graphify update failed or timed out (not blocking)." >&2
+    else
+        echo "pre-commit: warning, .venv/Scripts/graphify not found, skipped." >&2
+    fi
+) &
+graphify_pid=$!
+
+(
+    if command -v memorygraph >/dev/null 2>&1; then
+        mkdir -p memorygraph-out
+        { timeout 30 memorygraph export --format json --output memorygraph-out/memories.json >/dev/null 2>&1 \
+            && .venv/Scripts/python.exe .githooks/filter-memories.py memorygraph-out/memories.json; } \
+            || echo "pre-commit: warning, memorygraph export failed or timed out (not blocking)." >&2
+    else
+        echo "pre-commit: warning, memorygraph not found, skipped." >&2
+    fi
+) &
+memorygraph_pid=$!
 
 staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.go')
 
@@ -37,20 +60,6 @@ if [ -n "$staged" ]; then
     fi
 fi
 
-if [ -x .venv/Scripts/graphify ]; then
-    timeout 120 .venv/Scripts/graphify update . >/dev/null 2>&1 \
-        || echo "pre-commit: warning, graphify update failed or timed out (not blocking)." >&2
-else
-    echo "pre-commit: warning, .venv/Scripts/graphify not found, skipped." >&2
-fi
-
-if command -v memorygraph >/dev/null 2>&1; then
-    mkdir -p memorygraph-out
-    { timeout 30 memorygraph export --format json --output memorygraph-out/memories.json >/dev/null 2>&1 \
-        && .venv/Scripts/python.exe .githooks/filter-memories.py memorygraph-out/memories.json; } \
-        || echo "pre-commit: warning, memorygraph export failed or timed out (not blocking)." >&2
-else
-    echo "pre-commit: warning, memorygraph not found, skipped." >&2
-fi
+wait "$graphify_pid" "$memorygraph_pid"
 
 exit 0

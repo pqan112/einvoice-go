@@ -5,12 +5,13 @@ description: Start a commit of the einvoice-go learning project. Use when the us
 
 # commit-start
 
-1. Recall state (each call raced against its timeout, see `.claude/rules/tools.md`):
+1. Recall state. Send these calls in ONE parallel batch (each raced against its timeout, see `.claude/rules/tools.md`):
    - read `docs/PLAN.md`; set "Commit đang làm" to this commit;
    - `memorygraph` search with tag `einvoice-go` (45s);
    - if "Quyết định chờ lưu" in PLAN.md is not empty and memorygraph answered, save those decisions now.
 2. Identify the commit in `references/commit-specs.md` (working titles; scope may be adjusted). If it is not the next unchecked one, ask me.
-3. Run agent `planner` for this commit. It reads graphify, memorygraph, docs and the matching NestJS commit, calls `go-researcher` when needed, and writes the plan to `.claude/tmp/commit-NN-plan.md` (git-ignored). It returns the path, a short summary and open questions.
+2a. **Light path** for a small commit (docs, chore, config, one-file change, no new library): skip `planner` and `reviewer`. Write the short plan to `.claude/tmp/commit-NN-plan.md` yourself, teach it (step 5), implement after my go-ahead (main or `coder`), then `commit-finish`. If unsure, ask me which path.
+3. Otherwise run agent `planner` for this commit. It reads graphify, memorygraph, docs and the matching NestJS commit, calls `go-researcher` when needed, and writes the plan to `.claude/tmp/commit-NN-plan.md` (git-ignored). It returns the path, a short summary and open questions.
 4. Check the plan against the conversation: decisions I made in chat must be in it; if not, append them to the plan file under `## Decisions from chat`.
 5. Present the plan to me **before any code is written** (teach it; do not only paste the planner output):
    1. Concept (new terms explained in plain words)

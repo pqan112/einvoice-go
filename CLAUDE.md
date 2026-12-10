@@ -22,6 +22,8 @@ docker compose up -d        # Mongo, Postgres, Kafka, Redis, Keycloak, ...
 
 - If you lack knowledge, ask me instead of guessing. Verify an unverified library or Go feature with agent `go-researcher` first.
 - Read `docs/PLAN.md` at the start of every session.
+- Run independent calls in one parallel batch (memorygraph + `docs/PLAN.md` + graphify, memorygraph writes). Small commits (docs, chore, config) use the light path in `commit-start`: no `planner`, no `reviewer`.
+- Do not run `graphify update .` by hand: the pre-commit hook runs it (in parallel with lint and the memorygraph export).
 
 ## Rules and skills
 

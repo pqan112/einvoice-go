@@ -3,5 +3,6 @@
   "apiKey": "ollama",
   "model": "laya",
   "threshold": 0.6,
-  "maxSkillsPerTurn": 3
+  "maxSkillsPerTurn": 3,
+  "timeoutSec": 10
 }

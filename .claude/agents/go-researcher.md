@@ -1,6 +1,7 @@
 ---
 name: go-researcher
 description: Looks up current Go, standard library and third-party library documentation and versions before a library or Go feature is used for the first time in einvoice-go. Use when the API or version is not yet verified in this repo.
+model: haiku
 tools: WebFetch, WebSearch, Read, Grep, Glob
 ---
 
