@@ -4,13 +4,15 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 05 — git hooks, gofumpt, golangci-lint.
-- **Commit tiếp theo:** 06 — commit-msg hook.
+- **Commit đang làm:** 06 — commit-msg hook.
+- **Commit tiếp theo:** 07 — typed config từ env và .env.
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
 
+- [decision] Commit 06: giữ checker Python cho commit-msg, không port sang Go; commit chỉ verify + docs, message `docs/...`. Tag: einvoice-go, decision.
+- [pitfall] Commit 06: `python -m unittest .githooks/x.py` lỗi `Empty module name`, chạy thẳng file test; rule commitlint thật của NestJS ở `2de44d6`, không phải `a149e73`. Tag: einvoice-go, pitfall.
 - [decision] Commit 05: gofumpt + goimports chạy qua `golangci-lint` v2 `formatters` (không cài gofumpt riêng); hook chạy `golangci-lint run` toàn module, sloglint kv-only. Tag: einvoice-go, decision.
 - [pitfall] Commit 05: `golangci-lint fmt` không làm gì khi thiếu `.golangci.yml`; `filter-memories.py` copy từ Spring còn `PROJECT_TAG=einvoice-spring`. Tag: einvoice-go, pitfall.
 
@@ -36,8 +38,8 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 02 | xong, chờ commit | [commit-02](lessons/commit-02-go-modules-basics.md), [go/02](go/02-go-modules-and-layout.md) |
 | 03 | xong | [commit-03](lessons/commit-03-init-go-module.md), [go/02](go/02-go-modules-and-layout.md), [go/04](go/04-web-layer.md) |
 | 04 | xong, chờ commit | [commit-04](lessons/commit-04-shared-libs-health.md), [go/02](go/02-go-modules-and-layout.md), [go/04](go/04-web-layer.md) |
-| 05 | xong, chờ commit | [commit-05](lessons/commit-05-git-hooks-lint.md), [go/02](go/02-go-modules-and-layout.md) |
-| 06 | chưa làm |  |
+| 05 | xong | [commit-05](lessons/commit-05-git-hooks-lint.md), [go/02](go/02-go-modules-and-layout.md) |
+| 06 | xong, chờ commit | [commit-06](lessons/commit-06-commit-msg-hook.md), [go/02](go/02-go-modules-and-layout.md) |
 | 07 | chưa làm |  |
 | 08 | chưa làm |  |
 | 09 | chưa làm |  |
@@ -105,6 +107,8 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - 2026-12-10 — **Commit 04:** `libs/health` (`health.Register(mux)`) chuyển từ `services/invoice/cmd/invoice/health.go`, hành vi không đổi; ngoại lệ luật 2+ service (bff ở commit 08). Docs: Q về require/indirect, goroutine/channel/select, make, buffer.
 
 - 2026-12-10 — **Commit 05:** `.golangci.yml` (gofumpt + goimports + linters thêm, sloglint kv-only), pre-commit chạy `golangci-lint run` (chặn), sửa `PROJECT_TAG` trong `filter-memories.py`. Không cần cài gofumpt riêng.
+
+- 2026-12-10 — **Commit 06:** kiểm tra và ghi tài liệu hook `commit-msg` (Python checker, rule NestJS `2de44d6`); không đổi code hook. Diff chỉ có docs.
 
 ## Review list
 

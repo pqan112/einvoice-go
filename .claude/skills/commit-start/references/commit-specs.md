@@ -14,7 +14,7 @@ Columns: working title · matching NestJS commit in `D:\workspace\einvoice` · t
 | 03 | `chore/init: init Go module with one bootable service` | f91380f init project with nx | 02 | go.mod, services/invoice/cmd/invoice/main.go with net/http + ServeMux, graceful shutdown, hot reload (air), verify versions on go.dev |
 | 04 | `chore/setup: add shared libs layout` | da10011 generate common libraries | 02 | libs/ with ONE lib: `libs/health` (3 probes moved from invoice; bff at 08 is the 2nd user; approved exception to the 2+ services rule) |
 | 05 | `chore/setup: setup git hooks, gofumpt and golangci-lint` | b694648 add lint-staged and husky | 02 | .golangci.yml, pre-commit hook (fmt + vet + graphify + memorygraph export, timeouts, never block) |
-| 06 | `chore/setup: add commit-msg hook to check message format` | a149e73 setup commitlint | 02 | commit-msg hook with the einvoice headerPattern (already copied from spring project: verify and document) |
+| 06 | `docs/setup: verify and document commit-msg hook` | a149e73 setup commitlint | 02 | commit-msg hook with the einvoice headerPattern (already copied from spring project: verify and document) |
 | 07 | `chore/setup: setup typed configuration from env and .env` | 78a59f8 setup global configuration | 03 | caarlos0/env struct + validator, per-service .env + .env.example, fail fast. docker-compose: each container is added in its feature commit |
 | 08 | `chore/setup: add bff service and shared base config` | d7e7816 base configurations across services | 02, 03 | only bff added; shared config lib; /api prefix; ports 808x; httputil.ReverseProxy routing |
 | 09 | `chore/setup: setup OpenAPI docs` | ae9b3e5 setup swagger | 04 | OpenAPI per service (lib chosen with go-researcher: swaggo vs huma) |

@@ -29,6 +29,13 @@
 - **Exported / unexported** (commit 04): tên bắt đầu bằng chữ **hoa** (`Register`) thì package khác import được (exported); chữ **thường** (`livenessHandler`) chỉ dùng trong package (unexported). Go không có từ khoá `public`/`private`, chữ cái đầu quyết định. Giống cửa quầy lễ tân (hoa) và cửa nội bộ (thường).
 - **`gofumpt`**: công cụ định dạng code, chặt hơn `gofmt` mặc định của Go. Giống máy tự căn lề cho cả nhóm cùng một kiểu.
 - **`go vet`**: công cụ phân tích tĩnh, bắt lỗi dễ sai (ví dụ `Printf` sai format). Giống một lượt "soát lỗi chính tả" cho code.
+- **commit-msg hook** (commit 06): script git chạy sau khi bạn gõ message, trước khi tạo commit. Git truyền đường dẫn file chứa message làm tham số đầu tiên (`$1`, thường là `.git/COMMIT_EDITMSG`). Thoát mã khác 0 thì commit bị huỷ. Giống bảo vệ kiểm vé trước cổng. Về `core.hooksPath` xem [commit 05](#commit-05-format-lint-và-git-hook).
+- **`$1`** (commit 06): trong shell script, tham số dòng lệnh thứ nhất. Ở đây là đường dẫn file message.
+- **`exec`** (commit 06): lệnh shell thay chính tiến trình shell bằng chương trình khác, nên mã thoát của Python trở thành mã thoát của hook.
+- **Capture group (regex)** (commit 06): phần trong ngoặc `( )` của regex, lấy riêng ra được. `^(\w+)/([\w-]+): (.+)$` có 3 nhóm: type, scope, subject.
+- **Scissors line** (commit 06): dòng `# ------------------------ >8 ------------------------` mà `git commit -v` chèn; mọi thứ sau nó (diff) git bỏ, không thuộc message.
+- **BOM** (commit 06): vài ký tự vô hình đầu file UTF-8 mà một số editor Windows thêm; `encoding="utf-8-sig"` bỏ nó đi.
+- **CRLF** (commit 06): xuống dòng kiểu Windows (`\r\n`); checker xoá `\r` trước khi tách dòng.
 
 ## What I learned
 
@@ -516,3 +523,74 @@ $ golangci-lint fmt -d -c .golangci.yml bad.go
 ```
 
 Chạy hook tay: `sh .githooks/pre-commit; echo exit=$?` (cây sạch cho exit=0).
+
+## Commit 06: commit-msg hook
+
+Hook đã có trong repo từ commit 01 (copy từ bản Spring). Commit này chỉ kiểm tra trên repo này và ghi tài liệu; không đổi code hook.
+
+Thuật ngữ mới của commit này (commit-msg hook, `$1`, `exec`, capture group, scissors line, BOM, CRLF) nằm ở phần [Thuật ngữ (đọc trước)](#thuật-ngữ-đọc-trước) đầu file.
+
+Luồng chạy:
+
+```text
+git commit -m "..."
+  -> .githooks/commit-msg            (sh: tìm .venv/Scripts/python.exe, thiếu thì chỉ cảnh báo, exit 0)
+  -> .githooks/check-commit-msg.py   (exec, stdlib Python)
+     -> clean()     bỏ dòng # và phần sau scissors, bỏ dòng trống cuối
+     -> validate()  header theo regex, type, độ dài, dòng trống, độ dài dòng body
+  -> exit 0: commit tiếp tục | exit 1: in lỗi ra stderr, commit bị huỷ
+```
+
+So sánh NestJS:
+
+| NestJS (`D:\workspace\einvoice`) | Repo này |
+| --- | --- |
+| `.husky/commit-msg` (`pnpm dlx commitlint --edit $1`), commit `a149e73` | `.githooks/commit-msg` |
+| `commitlint.config.js` (luật thật ở commit `2de44d6`) | hằng số trong `.githooks/check-commit-msg.py` |
+| `@commitlint/cli` trong `package.json` | Python stdlib trong `.venv`, không cần dependency |
+
+Lưu ý: `a149e73` chỉ `extends: ['@commitlint/config-conventional']` (chấp nhận `chore(setup):`). Luật `<type>/<scope>:` nằm ở `2de44d6`, nên Python port từ commit đó.
+
+Bảng luật:
+
+| Luật commitlint | Trong `check-commit-msg.py` |
+| --- | --- |
+| `headerPattern /^(\w+)\/([\w-]+): (.+)$/` | `HEADER_PATTERN` (`re.ASCII` để `\w` giống JS) |
+| `type-enum` | `TYPES` (feat, fix, docs, style, refactor, test, chore, revert) |
+| header 10 đến 160 ký tự | `HEADER_MIN`, `HEADER_MAX` |
+| `body-max-line-length` 120 | `BODY_MAX`, áp cho mọi dòng sau header (commitlint footer là 100; ở đây dùng một số cho đơn giản) |
+| subject-case tắt | không kiểm tra |
+| (thêm) dòng trống sau header | `validate()`: "Leave a blank line..." |
+| (bỏ qua) Merge, Revert, fixup!, squash!, amend! | `IGNORED_PREFIXES` |
+
+Quyết định: giữ checker Python (đã có 25 test, chạy ~0.12s; `go run` tương đương ~0.4s đến 1.2s; Node commitlint cần `package.json` + `node_modules` trong repo Go; `sh` thuần đếm byte nên dòng tiếng Việt bị tính quá dài). Thiếu `.venv` chỉ cảnh báo để clone mới vẫn commit được. Cài hook là một lần mỗi clone (`git config core.hooksPath .githooks`); git không tự cài như `prepare` của husky.
+
+Output thật:
+
+```text
+$ .venv/Scripts/python.exe .githooks/test_check_commit_msg.py
+Ran 25 tests in 0.008s
+OK
+
+$ sh .githooks/commit-msg bad.txt      # "chore(setup): x"
+commit-msg: Header does not match '<type>/<scope>: <subject>': 'chore(setup): x'
+  Example: chore/setup: setup commitlint for commit-msg
+exit 1
+
+$ sh .githooks/commit-msg good.txt     # "chore/setup: add commit-msg hook"
+exit 0
+```
+
+Bẫy:
+
+- Hook chạy trước khi git xoá dòng `#`, nên `clean()` tự bỏ chúng.
+- `git commit -v` thêm diff sau scissors; `clean()` cắt từ đó.
+- Editor Windows có thể thêm CRLF/BOM; checker xử lý cả hai.
+- `git commit --no-verify` bỏ qua hook (và cả pre-commit).
+- `python -m unittest .githooks/test_check_commit_msg.py` lỗi `ValueError: Empty module name`; chạy thẳng file.
+
+Bài tập:
+
+1. `git commit --allow-empty -m "fix: x"` và đọc lỗi (không có gì được commit).
+2. Lặp lại với `--no-verify` để thấy hook bị bỏ qua (nhớ `git reset --soft HEAD~1` sau đó nếu tạo commit rỗng).
+3. `git log -1 --format=%B > tmp.txt` rồi `sh .githooks/commit-msg tmp.txt` để kiểm tra message của commit cũ.

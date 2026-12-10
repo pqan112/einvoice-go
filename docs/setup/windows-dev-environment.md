@@ -34,6 +34,8 @@ uv pip install --python .venv/Scripts/python.exe -r requirements.txt
 git config core.hooksPath .githooks
 ```
 
+Kiểm tra đã cài hook: `git config --get core.hooksPath` phải in `.githooks`. Test hook commit-msg: chạy thẳng file `.venv/Scripts/python.exe .githooks/test_check_commit_msg.py` (không dùng `python -m unittest .githooks/...`: lỗi `ValueError: Empty module name` vì thư mục bắt đầu bằng dấu chấm).
+
 ## Docker
 
 Docker Desktop. Hạ tầng (Mongo, Postgres, Kafka, Redis, Keycloak) thêm vào `docker-compose.yml` ở commit của từng tính năng.
