@@ -10,6 +10,7 @@ metadata:
 - air v1.67.5 (2026-12-06): `go get -tool github.com/air-verse/air@v1.67.5` works, adds `tool` line + 10 indirect requires; `go tool air -v` ok.
 - air on Windows always kills the child with `TASKKILL /F /T`; `send_interrupt` ignored, so graceful shutdown never runs under air. `bin` key deprecated: use `entrypoint`.
 - 2026-12-10: golangci-lint 2.15.0 installed (in PATH via bash). It embeds gofumpt + goimports as v2 `formatters`: no separate gofumpt binary needed. `golangci-lint fmt` with NO config enables no formatter = silent no-op (tested).
+- 2026-12-10: go1.27.4 has std package `uuid` (import path `"uuid"`, not `crypto/uuid`): `uuid.NewV7().String()` runs. No google/uuid needed.
 - Test lint config without writing the repo: `golangci-lint run -c <scratchpad>/golangci.yml` from repo root (path warning harmless).
 
 **Why:** researcher answers from release notes can disagree with the real binary.

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/pqan/einvoice/libs/health"
+	"github.com/pqan/einvoice/libs/httpx"
 	"github.com/pqan/einvoice/libs/openapi"
 	"github.com/pqan/einvoice/services/invoice/internal/apidocs"
 	"github.com/pqan/einvoice/services/invoice/internal/config"
@@ -37,9 +38,10 @@ func main() {
 		openapi.Register(mux, "", "eInvoice invoice API", apidocs.Spec)
 	}
 
+	// Outermost first: ProcessID runs before RequestLog so the log line already sees the ID.
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           mux,
+		Handler:           httpx.ProcessID(httpx.RequestLog(logger)(mux)),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

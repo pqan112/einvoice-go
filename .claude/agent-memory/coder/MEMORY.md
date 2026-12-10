@@ -1,0 +1,3 @@
+- Module path is `github.com/pqan/einvoice` (not einvoice-go). Std `uuid` package (go1.27) imports as `"uuid"`.
+- Windows: editing Go files with python text mode writes CRLF and golangci-lint gofumpt fails; use `sed -i 's/\r$//'`. Comments inside a struct literal break gofumpt field alignment.
+- Live run: bash `$!` is an MSYS pid, not the Windows pid; taskkill fails. Find pid via `netstat -ano | grep ":PORT " | grep LISTENING` and `taskkill //PID`. Ports 8080/8081 may be busy (another process); use PORT=18080/18081 env and INVOICE_URL.

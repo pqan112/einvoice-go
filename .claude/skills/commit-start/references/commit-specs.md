@@ -25,7 +25,7 @@ Columns: working title · matching NestJS commit in `D:\workspace\einvoice` · t
 | 14 | `feat/http-client: call invoice service from bff with typed client` | ef3130c configure tcp bff-api | 05 | libs/invoice-api typed client over net/http |
 | 15 | `feat/config: shared HTTP client config` | 9b8e9ce common tcp provider | 05 | libs/httpclient: base URLs, timeouts, transport |
 | 16 | `chore/setup: log internal HTTP calls` | a329eb4 setup tcp logging | 05 | logging http.RoundTripper |
-| 17 | `feat/http-client: standardize internal request and response` | a3f1de3 standardize TCP request and response | 05 | processId header propagation via context, shared envelope |
+| 17 | `feat/http-client: standardize internal request and response` | a3f1de3 standardize TCP request and response | 05 | processId header propagation via context for the typed client (the bff reverse proxy already forwards it since 11), shared envelope |
 | 18 | `feat/context: read request data via typed context helpers` | 20ab6f7 get TCP data with decorator | 04 | context keys + helper funcs (Go has no decorators) |
 | 18a | `refactor/gin: migrate HTTP layer from net/http to Gin` | - (not in einvoice) | 04 | the ONE framework lesson: Gin router/groups, gin.Context, binding + validator, gin.HandlerFunc middleware, recovery; adapt bff ReverseProxy and error/response helpers; compare boilerplate before/after. Verify Gin version with go-researcher |
 | 19 | `feat/mongodb: setup MongoDB driver` | dee9029 setup mongodb | 06 | mongo-driver v2 client, repository, timestamps |
