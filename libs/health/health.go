@@ -1,10 +1,18 @@
-package main
+// Package health serves the liveness, readiness and startup probes every service exposes.
+package health
 
 import (
 	"encoding/json"
 	"net/http"
 	"runtime"
 )
+
+// Register adds GET /health/liveness, /health/readiness and /health/startup to mux.
+func Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /health/liveness", livenessHandler)
+	mux.HandleFunc("GET /health/readiness", readinessHandler)
+	mux.HandleFunc("GET /health/startup", startupHandler)
+}
 
 // maxHeapBytes mirrors the NestJS liveness check: memory_heap limit 150 MB.
 const maxHeapBytes = 150 * 1024 * 1024

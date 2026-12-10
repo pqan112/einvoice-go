@@ -9,6 +9,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"github.com/pqan/einvoice/libs/health"
 )
 
 const (
@@ -20,9 +22,7 @@ func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health/liveness", livenessHandler)
-	mux.HandleFunc("GET /health/readiness", readinessHandler)
-	mux.HandleFunc("GET /health/startup", startupHandler)
+	health.Register(mux)
 
 	srv := &http.Server{
 		Addr:              addr,

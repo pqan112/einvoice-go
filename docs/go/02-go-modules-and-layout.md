@@ -26,6 +26,7 @@
 - **`tool` directive** (Go 1.24+): dòng trong `go.mod` ghim một công cụ dòng lệnh (ví dụ linter) theo version để chạy bằng `go tool <tên>`.
 - **`ignore` directive** (Go 1.25+): dòng trong `go.mod` bảo các lệnh `./...` bỏ qua một thư mục (ví dụ `ignore ./web/node_modules`).
 - **Lockfile**: file khoá version chính xác của mọi dependency (như `pnpm-lock.yaml`). Go không cần vì MVS chọn version lặp lại được từ `go.mod`.
+- **Exported / unexported** (commit 04): tên bắt đầu bằng chữ **hoa** (`Register`) thì package khác import được (exported); chữ **thường** (`livenessHandler`) chỉ dùng trong package (unexported). Go không có từ khoá `public`/`private`, chữ cái đầu quyết định. Giống cửa quầy lễ tân (hoa) và cửa nội bộ (thường).
 - **`gofumpt`**: công cụ định dạng code, chặt hơn `gofmt` mặc định của Go. Giống máy tự căn lề cho cả nhóm cùng một kiểu.
 - **`go vet`**: công cụ phân tích tĩnh, bắt lỗi dễ sai (ví dụ `Printf` sai format). Giống một lượt "soát lỗi chính tả" cho code.
 
@@ -156,7 +157,7 @@ bất kỳ package                    ──►  vòng import                   
 
 ## Implementation
 
-(chưa có: commit 03 tạo `go.mod`, 04 thêm `libs/`)
+Commit 03 tạo `go.mod`. Commit 04 thêm `libs/` đầu tiên (xem mục "Commit 04" cuối file).
 
 ## Important code
 
@@ -432,3 +433,39 @@ require (
    | `go list -m all` | mọi module (trực tiếp + gián tiếp) |
    | `go mod graph` | module nào cần module nào |
    | `go mod why <module>` | vì sao module này có mặt |
+
+## Commit 04: `libs/` đầu tiên
+
+`libs/health/health.go` (package `health`) là code dùng chung đầu tiên. Chuyển bằng `git mv` từ `services/invoice/cmd/invoice/health.go` để giữ lịch sử (`git log --follow`). Chỉ export một hàm:
+
+```go
+// Register adds GET /health/liveness, /health/readiness and /health/startup to mux.
+func Register(mux *http.ServeMux) { ... }
+```
+
+`services/invoice/cmd/invoice/main.go` import bằng đường dẫn đầy đủ, không có alias:
+
+```go
+import "github.com/pqan/einvoice/libs/health"
+// ...
+mux := http.NewServeMux()
+health.Register(mux)
+```
+
+Output thật:
+
+```text
+$ go list ./...
+github.com/pqan/einvoice/libs/health
+github.com/pqan/einvoice/services/invoice/cmd/invoice
+
+$ go list -deps ./services/invoice/cmd/invoice | grep pqan
+github.com/pqan/einvoice/libs/health
+github.com/pqan/einvoice/services/invoice/cmd/invoice
+```
+
+Không cần `go.mod` riêng, không cần cấu hình đường dẫn: một module nên mọi thư mục dưới gốc là package import được. `libs/` không nằm trong `internal/` nên mọi service import được.
+
+So sánh NestJS (commit `da10011`): `libs/constants` cần `project.json`, `tsconfig.lib.json` và dòng path `@common/constants/*` trong `tsconfig.base.json`. Go: import path = module path + thư mục, không có bước đăng ký.
+
+Quy tắc "lib chỉ tồn tại khi 2+ service dùng": hôm nay 1 người dùng (invoice), người thứ hai là bff ở commit 08. Đã bỏ: `libs/constants` (port là config theo service, commit 07), `libs/server` (hình dạng còn đổi, giấu shutdown đi mất bài học commit 03), package rỗng.

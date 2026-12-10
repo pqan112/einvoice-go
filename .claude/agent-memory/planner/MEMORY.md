@@ -1,2 +1,2 @@
-- [Go toolchain facts](go-toolchain-facts.md) — verified versions, go mod init, air go-tool + Windows TASKKILL, lint not installed
+- [Go toolchain facts](go-toolchain-facts.md) — verified versions, go mod init, air go-tool + Windows TASKKILL, golangci-lint 2.15.0 yes, gofumpt no
 - [Planning environment](planning-environment.md) — memorygraph/graphify fallbacks, proxy version check, doc ownership

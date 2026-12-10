@@ -1,6 +1,6 @@
 # Commit 03 — Init Go module với một service chạy được
 
-- **Commit:** (chờ commit)
+- **Commit:** ab17f4f
 - **Kiến thức:** [go/02 — mục "Commit 03" và Q về go.sum](../go/02-go-modules-and-layout.md), [go/04 — web layer](../go/04-web-layer.md)
 
 ## Mục tiêu

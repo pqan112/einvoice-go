@@ -4,12 +4,14 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 03 — init Go module + service invoice chạy được (xong, chờ bạn commit).
-- **Commit tiếp theo:** 04 — thêm cấu trúc `libs/` dùng chung (xem commit-specs).
+- **Commit đang làm:** 04 — `libs/health` (xong, chờ bạn commit).
+- **Commit tiếp theo:** 05 — git hooks, gofumpt, golangci-lint.
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 04: lib đầu tiên là `libs/health` (`health.Register(mux)`), 1 người dùng (invoice), bff ở commit 08 là người dùng thứ hai; không dùng `libs/constants` như NestJS. Tag: einvoice-go, decision.
 
 - [decision] Commit 03: invoice dùng cổng 8081 (8080 để bff ở commit 08). Tag: einvoice-go, decision.
 - [decision] Commit 03: health giống NestJS terminus: 3 probe `/health/liveness` (heap 150MB), `/readiness` (ping dependency, rỗng lúc này), `/startup`; không dùng `/health` đơn. Tag: einvoice-go, decision.
@@ -29,8 +31,8 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | - | ---------- | --- |
 | 01 | xong, chờ commit | [commit-01](lessons/commit-01-setup-tooling.md) |
 | 02 | xong, chờ commit | [commit-02](lessons/commit-02-go-modules-basics.md), [go/02](go/02-go-modules-and-layout.md) |
-| 03 | xong, chờ commit | [commit-03](lessons/commit-03-init-go-module.md), [go/02](go/02-go-modules-and-layout.md), [go/04](go/04-web-layer.md) |
-| 04 | chưa làm |  |
+| 03 | xong | [commit-03](lessons/commit-03-init-go-module.md), [go/02](go/02-go-modules-and-layout.md), [go/04](go/04-web-layer.md) |
+| 04 | xong, chờ commit | [commit-04](lessons/commit-04-shared-libs-health.md), [go/02](go/02-go-modules-and-layout.md), [go/04](go/04-web-layer.md) |
 | 05 | chưa làm |  |
 | 06 | chưa làm |  |
 | 07 | chưa làm |  |
@@ -97,6 +99,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - 2026-12-09 — **Commit 02:** topic doc `docs/go/02-go-modules-and-layout.md` (modules, `go.mod`, `internal/`, toolchain, lab thật go1.27.4). Chốt module path `github.com/pqan/einvoice`; xoá agent `docs-writer` (coder viết topic doc, main viết lesson + PLAN).
 
 - 2026-12-09 — **Commit 03:** `go.mod` (`github.com/pqan/einvoice`, `go 1.27.4`), `go.sum`, service `services/invoice/cmd/invoice` (ServeMux, 3 probe `/health/liveness|readiness|startup` giống NestJS terminus, graceful shutdown), air ghim bằng `go get -tool`. Giữ Go 1.27.4.
+- 2026-12-10 — **Commit 04:** `libs/health` (`health.Register(mux)`) chuyển từ `services/invoice/cmd/invoice/health.go`, hành vi không đổi; ngoại lệ luật 2+ service (bff ở commit 08). Docs: Q về require/indirect, goroutine/channel/select, make, buffer.
 
 ## Review list
 

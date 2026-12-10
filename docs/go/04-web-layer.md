@@ -1,6 +1,6 @@
 # Web layer: net/http, health probe, graceful shutdown
 
-> Commit 03 viết: ServeMux, `http.Server`, goroutine + channel, `signal.NotifyContext`, `Shutdown`, air, 3 health probe. Các phần khác bổ sung ở commit sau.
+> Commit 03 viết: ServeMux, `http.Server`, goroutine + channel, `signal.NotifyContext`, `Shutdown`, air, 3 health probe. Commit 04: chuyển 3 probe sang `libs/health`. Các phần khác bổ sung ở commit sau.
 
 ## Thuật ngữ (đọc trước)
 
@@ -13,11 +13,12 @@
 - **Context**: giá trị mang tín hiệu "huỷ" / hạn chót đi qua các hàm.
 - **Graceful shutdown**: ngừng nhận request mới, đợi request đang chạy xong rồi mới thoát. Giống đóng cửa quán: khách đang ăn ăn nốt.
 - **Slowloris**: kiểu tấn công gửi header cực chậm để giữ kết nối mở; `ReadHeaderTimeout` chặn nó.
+- **Health check / probe** (commit 04): endpoint mà hạ tầng gọi để hỏi "service còn ổn không?". Cùng một ý tưởng; "probe" là từ của Kubernetes (nghĩa đen: "đầu dò"). Giống bác sĩ đo mạch: không mổ ra xem, chỉ hỏi nhanh một chỉ số.
 - **Liveness / readiness / startup probe**: 3 câu hỏi của hạ tầng (Docker, Kubernetes): process còn sống không? Sẵn sàng nhận traffic chưa (dependency ổn chưa)? Đã khởi động xong chưa?
 
 ## Implementation
 
-Code: `services/invoice/cmd/invoice/main.go` (wiring, shutdown) và `health.go` (3 probe).
+Code: `services/invoice/cmd/invoice/main.go` (wiring, shutdown) và `libs/health/health.go` (3 probe; commit 03 để ở `services/invoice/cmd/invoice/health.go`, commit 04 chuyển bằng `git mv`, hành vi không đổi). `main.go` chỉ gọi một dòng `health.Register(mux)`.
 
 - **ServeMux method pattern** (Go 1.22+): `mux.HandleFunc("GET /health/liveness", h)`. Sai method trả `405` kèm `Allow` tự động.
 - **`http.Server` tường minh** thay vì `http.ListenAndServe`: cần giá trị server để gọi `Shutdown`, và đặt `ReadHeaderTimeout: 5s`.
@@ -44,7 +45,7 @@ Shape theo terminus: `{"status":"ok","info":{...},"error":{},"details":{...}}`.
 
 | NestJS | Go |
 | --- | --- |
-| `apps/bff/src/app/modules/health` (terminus: 3 probe) | `health.go` (3 handler, cùng shape JSON) |
+| `apps/bff/src/app/modules/health` (terminus: 3 probe) | `libs/health/health.go` (3 handler, cùng shape JSON, dùng chung cho mọi service) |
 | `NestFactory` + `app.listen(port)` | `http.Server` + `ListenAndServe` trong goroutine |
 | `app.enableShutdownHooks()` (nếu bật) | `signal.NotifyContext` + `Shutdown` viết tay |
 | `nx serve` (watch) | `go tool air` |
@@ -52,7 +53,7 @@ Shape theo terminus: `{"status":"ok","info":{...},"error":{},"details":{...}}`.
 ## Lựa chọn đã bỏ
 
 - `errgroup`: chưa có goroutine thứ hai, thêm dependency không cần.
-- Gói `internal/health`: quá sớm, handler ngắn; probe đầy đủ ở commit 55.
+- ~~Gói `internal/health`: quá sớm, handler ngắn; probe đầy đủ ở commit 55.~~ Bị thay thế ở commit 04: `internal/health` trong invoice là riêng tư và chỉ có 1 người dùng nên quá sớm. `libs/health` hợp lý vì bff (commit 08) là người dùng thứ hai và mọi service sau đều đăng ký đúng 3 route này. Probe đầy đủ (ping dependency thật) vẫn ở commit 19+/55.
 - Gin: commit 18a.
 
 ## Goroutine, channel, select (bổ sung theo buổi học, commit 03)
