@@ -1,0 +1,31 @@
+version: "2"
+
+linters:
+  # standard = errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  # extra linters, each guards a rule in .claude/rules/coding.md:
+  # bodyclose + noctx = close response bodies, context on outbound HTTP
+  # errorlint = errors.Is/As and %w
+  # sloglint = structured slog key/values
+  # misspell, unconvert, nolintlint = small hygiene checks
+  enable:
+    - bodyclose
+    - errorlint
+    - misspell
+    - noctx
+    - nolintlint
+    - sloglint
+    - unconvert
+  settings:
+    sloglint:
+      kv-only: true
+
+# formatters run with `golangci-lint fmt` (gofumpt = stricter gofmt, goimports = sort and group imports)
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/pqan/einvoice

@@ -4,12 +4,15 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 04 — `libs/health` (xong, chờ bạn commit).
-- **Commit tiếp theo:** 05 — git hooks, gofumpt, golangci-lint.
+- **Commit đang làm:** 05 — git hooks, gofumpt, golangci-lint.
+- **Commit tiếp theo:** 06 — commit-msg hook.
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 05: gofumpt + goimports chạy qua `golangci-lint` v2 `formatters` (không cài gofumpt riêng); hook chạy `golangci-lint run` toàn module, sloglint kv-only. Tag: einvoice-go, decision.
+- [pitfall] Commit 05: `golangci-lint fmt` không làm gì khi thiếu `.golangci.yml`; `filter-memories.py` copy từ Spring còn `PROJECT_TAG=einvoice-spring`. Tag: einvoice-go, pitfall.
 
 - [decision] Commit 04: lib đầu tiên là `libs/health` (`health.Register(mux)`), 1 người dùng (invoice), bff ở commit 08 là người dùng thứ hai; không dùng `libs/constants` như NestJS. Tag: einvoice-go, decision.
 
@@ -33,7 +36,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 02 | xong, chờ commit | [commit-02](lessons/commit-02-go-modules-basics.md), [go/02](go/02-go-modules-and-layout.md) |
 | 03 | xong | [commit-03](lessons/commit-03-init-go-module.md), [go/02](go/02-go-modules-and-layout.md), [go/04](go/04-web-layer.md) |
 | 04 | xong, chờ commit | [commit-04](lessons/commit-04-shared-libs-health.md), [go/02](go/02-go-modules-and-layout.md), [go/04](go/04-web-layer.md) |
-| 05 | chưa làm |  |
+| 05 | xong, chờ commit | [commit-05](lessons/commit-05-git-hooks-lint.md), [go/02](go/02-go-modules-and-layout.md) |
 | 06 | chưa làm |  |
 | 07 | chưa làm |  |
 | 08 | chưa làm |  |
@@ -101,9 +104,10 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - 2026-12-09 — **Commit 03:** `go.mod` (`github.com/pqan/einvoice`, `go 1.27.4`), `go.sum`, service `services/invoice/cmd/invoice` (ServeMux, 3 probe `/health/liveness|readiness|startup` giống NestJS terminus, graceful shutdown), air ghim bằng `go get -tool`. Giữ Go 1.27.4.
 - 2026-12-10 — **Commit 04:** `libs/health` (`health.Register(mux)`) chuyển từ `services/invoice/cmd/invoice/health.go`, hành vi không đổi; ngoại lệ luật 2+ service (bff ở commit 08). Docs: Q về require/indirect, goroutine/channel/select, make, buffer.
 
+- 2026-12-10 — **Commit 05:** `.golangci.yml` (gofumpt + goimports + linters thêm, sloglint kv-only), pre-commit chạy `golangci-lint run` (chặn), sửa `PROJECT_TAG` trong `filter-memories.py`. Không cần cài gofumpt riêng.
+
 ## Review list
 
 - Xác nhận stack Go trước commit 03 (sqlc vs GORM, franz-go vs kafka-go). Đã chốt: Go thuần (ServeMux) trước, commit 18a đổi sang Gin, không dùng Fiber.
 - Go giữ 1.27.4 (quyết định ở commit 03, không nâng 1.27.5).
 - Commit 03: bạn tự chạy thử `go tool air` (sửa `main.go`, lưu, xem build lại) và `bin/invoice.exe` + Ctrl+C (xem log `shutting down`, `stopped`); coder chưa kiểm chứng được hai việc này.
-- Cài `golangci-lint` v2, `gofumpt` (xem [setup](setup/windows-dev-environment.md)) trước commit 05.

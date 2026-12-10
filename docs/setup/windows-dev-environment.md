@@ -13,7 +13,11 @@ Kiểm tra bản mới nhất tại https://go.dev/dl/ (không đoán số phiê
 
 ```powershell
 # lint + format (commit 05), cài theo hướng dẫn chính thức của golangci-lint v2
+# gofumpt và goimports đã nhúng sẵn trong golangci-lint, không cài riêng. Cấu hình: .golangci.yml
 winget install GolangCI.golangci-lint
+golangci-lint fmt      # format (gofumpt + goimports), sửa file tại chỗ; thêm -d để chỉ xem diff
+golangci-lint run      # lint cả module
+# Editor: VS Code cần "gopls": {"formatting.gofumpt": true} để format-on-save khớp hook; GoLand dùng plugin gofumpt.
 # hot reload (commit 03): ghim version trong go.mod (Go 1.24+), chạy bằng `go tool air`
 go get -tool github.com/air-verse/air@v1.67.5
 go tool air

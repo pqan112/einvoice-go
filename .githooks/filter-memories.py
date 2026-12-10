@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-PROJECT_TAG = "einvoice-spring"
+PROJECT_TAG = "einvoice-go"
 
 type Json = dict[str, Any]
 

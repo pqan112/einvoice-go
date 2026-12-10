@@ -469,3 +469,50 @@ Không cần `go.mod` riêng, không cần cấu hình đường dẫn: một mo
 So sánh NestJS (commit `da10011`): `libs/constants` cần `project.json`, `tsconfig.lib.json` và dòng path `@common/constants/*` trong `tsconfig.base.json`. Go: import path = module path + thư mục, không có bước đăng ký.
 
 Quy tắc "lib chỉ tồn tại khi 2+ service dùng": hôm nay 1 người dùng (invoice), người thứ hai là bff ở commit 08. Đã bỏ: `libs/constants` (port là config theo service, commit 07), `libs/server` (hình dạng còn đổi, giấu shutdown đi mất bài học commit 03), package rỗng.
+
+## Commit 05: format, lint và git hook
+
+Thuật ngữ mới:
+
+- **Formatter vs linter:** formatter sửa hình thức code (thụt lề, thứ tự import) tự động; linter tìm lỗi/mùi code và chỉ báo, không đổi nghĩa chương trình.
+- **gofumpt:** `gofmt` nghiêm hơn (vd `var x = 1` thành `x := 1`, bỏ dòng trống đầu block). Giống prettier bên NestJS.
+- **goimports:** sắp xếp và nhóm import: thư viện chuẩn, dòng trống, rồi code của repo (`github.com/pqan/einvoice/...`).
+- **golangci-lint v2:** một công cụ chạy nhiều linter và cả formatter (gofumpt, goimports nhúng sẵn), cấu hình một file `.golangci.yml`. Giống eslint.
+- **git hook / `core.hooksPath`:** script git tự chạy ở các bước như pre-commit; `git config core.hooksPath .githooks` bảo git dùng thư mục `.githooks/` được commit chung (giống husky).
+- **Staged / index:** vùng chứa các file sẽ vào commit kế tiếp (`git add`). Hook format file staged rồi `git add` lại.
+- **Exit code chặn commit:** hook thoát với mã khác 0 thì git huỷ commit; thoát 0 thì tiếp tục.
+
+Cấu hình `.golangci.yml`:
+
+- Linter: `default: standard` (errcheck, govet, ineffassign, staticcheck, unused) cộng `bodyclose`, `noctx`, `errorlint`, `sloglint` (`kv-only`), `misspell`, `unconvert`, `nolintlint`. Mỗi cái bảo vệ một quy tắc trong `.claude/rules/coding.md`.
+- Formatter: `gofumpt` + `goimports` với `local-prefixes: github.com/pqan/einvoice`.
+- Trước commit này, `golangci-lint fmt` không làm gì vì chưa bật formatter nào.
+
+Hook `.githooks/pre-commit`:
+
+1. Có file Go staged: từ chối nếu file còn thay đổi chưa stage; `golangci-lint fmt` trên file staged rồi `git add` lại.
+2. `golangci-lint run` cả module (lỗi thì chặn). Thiếu golangci-lint: cảnh báo và chạy `go vet ./...`.
+3. `graphify update` (timeout 120s) và `memorygraph export` (timeout 30s): lỗi chỉ cảnh báo, không chặn. `filter-memories.py` giữ memory có tag `einvoice-go`.
+
+So sánh NestJS (commit `b694648`): prettier ~ gofumpt, eslint ~ golangci-lint, husky ~ `core.hooksPath`, lint-staged ~ vòng lặp `$staged`.
+
+Output thật (diff file xấu trong thư mục tạm):
+
+```text
+$ golangci-lint fmt -d -c .golangci.yml bad.go
+ package main
++
+ import (
+-"github.com/pqan/einvoice/libs/health"
+-"fmt"
++	"fmt"
++
++	"github.com/pqan/einvoice/libs/health"
+ )
+...
+-
+- var x = 1
++	x := 1
+```
+
+Chạy hook tay: `sh .githooks/pre-commit; echo exit=$?` (cây sạch cho exit=0).
