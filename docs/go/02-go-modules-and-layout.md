@@ -617,3 +617,12 @@ Bài tập:
 1. `git commit --allow-empty -m "fix: x"` và đọc lỗi (không có gì được commit).
 2. Lặp lại với `--no-verify` để thấy hook bị bỏ qua (nhớ `git reset --soft HEAD~1` sau đó nếu tạo commit rỗng).
 3. `git log -1 --format=%B > tmp.txt` rồi `sh .githooks/commit-msg tmp.txt` để kiểm tra message của commit cũ.
+
+## Commit 08: service thứ hai bff, libs/ người dùng thứ hai
+
+- Thêm `services/bff/` cùng khung với invoice: `cmd/bff/main.go` (chỉ nối dây) + `internal/config` + `internal/proxy`.
+- `libs/` có hai người dùng: `libs/health` (invoice + bff) và `libs/config` (invoice + bff). Đây đúng quy tắc "vào `libs/` khi có 2+ service dùng".
+- `internal/` vẫn giữ ranh giới: bff không import được `services/invoice/internal/...`; hai service chỉ chung nhau qua `libs/`.
+- Hai package cùng tên `config` (`libs/config` và `services/<svc>/internal/config`) nên import bằng alias `sharedconfig`.
+- Cổng dự kiến: bff 8080, invoice 8081, product 8082, user-access 8083, authorizer 8084, pdf-generator 8085, media 8086, mail 8087 (chỉ ghi trong docs, chưa tạo).
+- Chỉ thêm bff; sáu service rỗng khác bị bỏ (NestJS d7e7816 cũng chỉ có bff).

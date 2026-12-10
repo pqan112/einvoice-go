@@ -143,3 +143,46 @@ Lựa chọn thay thế đã bỏ:
 1. Thêm `LOG_FORMAT` (`text` hoặc `json`) với `oneof`, chọn `slog.NewJSONHandler` theo giá trị.
 2. Đặt `SHUTDOWN_TIMEOUT=abc` và đọc lỗi.
 3. Thử đổi `godotenv.Load` thành `Overload`, chạy với `PORT=9090`, quan sát khác biệt.
+
+## Commit 08: libs/config dùng chung
+
+Service thứ hai (`bff`) cần cùng ba field (`APP_NAME`, `LOG_LEVEL`, `SHUTDOWN_TIMEOUT`) và cùng các bước nạp cấu hình như `invoice`. Đây là người dùng thứ hai nên code chuyển sang `libs/config` (quy tắc: `libs/` chỉ khi có từ 2 service dùng).
+
+### Thuật ngữ mới
+
+- **Struct embedding (nhúng struct):** khai báo `sharedconfig.Base` trong struct mà không đặt tên field. Mọi field của `Base` "thăng cấp" (field promotion): viết `cfg.AppName` thay vì `cfg.Base.AppName`. Giống thẻ nhân viên có sẵn phần "thông tin chung của công ty" in trước, mỗi phòng ban chỉ thêm phần riêng.
+- **Hàm generic / type parameter `[T any]`:** hàm nhận thêm một "kiểu" làm tham số. `Load[Config](file)` nghĩa là "nạp env thành một `Config`". Giống khuôn bánh: cùng quy trình, mỗi lần đổ một hình khác. `any` nghĩa là T là kiểu bất kỳ.
+- **Import alias:** đặt tên khác cho package khi import: `sharedconfig "github.com/pqan/einvoice/libs/config"`. Cần vì cả hai package đều tên `config`.
+
+### Cấu trúc
+
+- `libs/config/config.go`: `Base` (3 field, tag chuyển nguyên từ commit 07), `Load[T any](envFile) (T, error)`, `(Base) SlogLevel()`.
+- `services/<svc>/internal/config/config.go`: `Config{ sharedconfig.Base; Port ... }` và `Load` một dòng gọi `sharedconfig.Load[Config]`. `main.go` của `invoice` không đổi.
+- `PORT` nằm ở từng service vì `envDefault` chỉ có một giá trị: bff 8080, invoice 8081 (NestJS cũng để `PORT` trong từng `env.config.ts`).
+- `INVOICE_URL` của bff kiểu `*url.URL`: `caarlos0/env` tự parse, URL hỏng thì dừng ngay lúc khởi động.
+
+### Output thật
+
+```text
+$ INVOICE_URL=::bad bff
+level=ERROR msg="invalid config" error="parse env: env: parse error on field \"InvoiceURL\" of type \"*url.URL\": unable to parse URL: parse \"::bad\": missing protocol scheme"
+exit 1
+
+$ LOG_LEVEL=verbose bff
+level=ERROR msg="invalid config" error="validate config: Key: 'Config.Base.LogLevel' Error:Field validation for 'LogLevel' failed on the 'oneof' tag"
+exit 1
+```
+
+`validator` đi vào struct nhúng (tên lỗi `Config.Base.LogLevel`); `env` parse field nhúng không cần tag thêm.
+
+### Lựa chọn đã bỏ
+
+- `Load(envFile, dst any) error`: dùng `any` khi đã có kiểu thật, người gọi phải nhớ truyền con trỏ.
+- Field có tên `Base config.Base`: phải viết `cfg.Base.AppName`, không lợi gì.
+- `envPrefix` cho từng nhóm: đổi tên biến, vỡ `.env` của commit 07.
+- `NODE_ENV`/`IS_DEV` như NestJS: ở đây `LOG_LEVEL` đủ dùng, production dùng env var thật.
+
+### Cần nhớ
+
+- Hai package cùng tên `config` nên service phải dùng alias `sharedconfig`.
+- Đổi tag trong `Base` ảnh hưởng mọi service.

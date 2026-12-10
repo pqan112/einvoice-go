@@ -104,3 +104,64 @@ Buffer 1 nghĩa là ống chứa được 1 giá trị mà chưa cần ai nhận
 - **Buffer 1**: gửi 1 giá trị xong đi tiếp ngay, giá trị nằm chờ trong ống. Giống hộp thư chứa 1 thư. Gửi lần 2 khi hộp còn đầy mới bị chặn.
 
 **Vì sao `errCh` cần buffer 1.** Goroutine server làm `errCh <- srv.ListenAndServe()`. Nếu `main` thoát nhánh `ctx.Done()` rồi không ai đọc `errCh`, goroutine server không buffer sẽ bị chặn mãi ở lệnh gửi (goroutine leak). Có buffer 1, nó gửi vào hộp rồi kết thúc. Goroutine chỉ gửi đúng 1 lần nên buffer 1 là đủ.
+
+## Commit 08: bff và httputil.ReverseProxy
+
+### Thuật ngữ mới
+
+- **BFF (Backend For Frontend):** service công khai duy nhất, client chỉ nói chuyện với nó; nó chuyển tiếp vào service nội bộ. Giống quầy lễ tân tòa nhà: khách không tự đi vào từng phòng.
+- **Reverse proxy:** server nhận request thay cho server khác rồi chuyển tiếp và trả lời lại. Giống lễ tân chuyển cuộc gọi: người gọi không biết máy nội bộ nào nghe.
+- **API prefix:** tiền tố chung của đường dẫn công khai (`/api`). Ở đây là hằng số trong bff, vì chỉ bff là cổng công khai và giá trị không đổi.
+- **`X-Forwarded-For/Host/Proto`:** header cho service phía sau biết IP, host, giao thức gốc của client (vì nó chỉ thấy kết nối từ bff). `SetXForwarded()` thêm chúng.
+- **502 Bad Gateway:** proxy không nói chuyện được với service phía sau (tắt, từ chối kết nối). Khác 404 (service trả lời "không có route").
+- **Hop-by-hop header:** header chỉ có nghĩa giữa hai nút liền kề (ví dụ `Connection`); `ReverseProxy` xoá chúng ở cả hai chế độ. Khác biệt thật của `Rewrite` so với `Director` cũ: `Rewrite` xoá sẵn `Forwarded`, `X-Forwarded-For/Host/Proto` do client gửi lên (chống giả mạo), còn `Director` cho chúng đi qua nên client có thể giả `X-Forwarded-For`.
+
+### Cách hoạt động
+
+`services/bff/cmd/bff/main.go`:
+
+- `http.StripPrefix("/api", proxy)` bỏ `/api`; `/api/invoices` thành `/invoices` khi tới invoice.
+- Đăng ký hai pattern: `/api/invoices` (đúng) và `/api/invoices/` (mọi đường dẫn con).
+- `services/bff/internal/proxy/proxy.go`: `httputil.ReverseProxy{Rewrite: ...}` gọi `pr.SetURL(target)` + `pr.SetXForwarded()`; `ErrorHandler` ghi log bằng slog và trả 502 (handler mặc định dùng package `log`, lệch phong cách slog).
+- Health vẫn ở `/health/*` (không có `/api`): hạ tầng gọi thẳng từng container.
+- Transport mặc định (có timeout dial/TLS, không có timeout tổng); `libs/httpclient` sẽ lo sau.
+
+### Output thật
+
+```text
+$ curl -si localhost:8080/health/liveness
+HTTP/1.1 200 OK
+{"status":"ok","info":{"memory_heap":{"status":"up"}},...}
+
+# invoice đang chạy (chưa có route invoice): 404 do invoice trả về
+$ curl -si localhost:8080/api/invoices
+HTTP/1.1 404 Not Found
+404 page not found
+
+# không có tiền tố: 404 do chính bff
+$ curl -si localhost:8080/invoices
+HTTP/1.1 404 Not Found
+
+# invoice tắt: bff trả 502
+$ curl -si localhost:8080/api/invoices
+HTTP/1.1 502 Bad Gateway
+```
+
+Log bff khi 502:
+
+```text
+level=ERROR msg="proxy error" method=GET path=/invoices target=http://localhost:8081 error="dial tcp [::1]:8081: connectex: No connection could be made because the target machine actively refused it."
+```
+
+`path=/invoices` chứng minh `/api` đã bị bỏ trước khi chuyển tiếp.
+
+### Lựa chọn đã bỏ
+
+- `/api/invoice/...` (tên service trong URL): lộ cấu trúc nội bộ.
+- `httputil.NewSingleHostReverseProxy`: dựa trên `Director`, cũ.
+- Biến `GLOBAL_PREFIX` như NestJS: một cài đặt không ai đổi.
+
+### Cần nhớ
+
+- Khối server + graceful shutdown giờ lặp ở hai `main.go`; chưa tách (cân nhắc khi có service thứ 3).
+- Air chỉ theo dõi invoice; bff chạy bằng `go run ./services/bff/cmd/bff`.

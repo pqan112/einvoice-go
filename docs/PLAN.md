@@ -4,12 +4,16 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 07 — typed config từ env và .env.
-- **Commit tiếp theo:** 08 — bff service và shared base config.
+- **Commit đang làm:** 08 — bff service và shared base config.
+- **Commit tiếp theo:** 09 — OpenAPI docs.
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 08: `libs/config` (Base + generic `Load[T]`) dùng chung; PORT ở từng service; bff proxy `/api/invoices...` → invoice `/invoices...` bằng `httputil.ReverseProxy.Rewrite`; `/api` là hằng số bff; health ở `/health/*` gốc; bff chạy `go run`. Tag: einvoice-go, decision.
+- [pitfall] Commit 08: coder không được `taskkill` theo tên image (có thể tắt air của user); `Rewrite` khác `Director` ở chỗ xoá `X-Forwarded-*` do client gửi, không phải hop-by-hop. Tag: einvoice-go, pitfall.
+- [decision] Quy trình: `commit-finish` tự chạy sau khi coder xong/sửa lỗi xong (CLAUDE.md). Tag: einvoice-go, decision.
 
 - [decision] Commit 07: config typed bằng caarlos0/env v11 + validator v10 + godotenv; mỗi service một `.env` + `.env.example`; env var thật thắng file (`godotenv.Load`); `APP_NAME` bắt buộc; `LOG_LEVEL` chuỗi + oneof; chưa có `libs/config` (chờ bff ở 08); `.env.shared` chỉ thêm khi trùng hạ tầng gây đau (~19–30). Tag: einvoice-go, decision.
 - [pitfall] Commit 07: chạy binary ngoài gốc repo không thấy `.env` (đường dẫn tương đối); air `include_ext=["go"]` không theo dõi `.env`; Ctrl+C shutdown không test được qua script trên Windows. Tag: einvoice-go, pitfall.
@@ -43,8 +47,8 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 04 | xong, chờ commit | [commit-04](lessons/commit-04-shared-libs-health.md), [go/02](go/02-go-modules-and-layout.md), [go/04](go/04-web-layer.md) |
 | 05 | xong | [commit-05](lessons/commit-05-git-hooks-lint.md), [go/02](go/02-go-modules-and-layout.md) |
 | 06 | xong | [commit-06](lessons/commit-06-commit-msg-hook.md), [go/02](go/02-go-modules-and-layout.md) |
-| 07 | xong, chờ commit | [commit-07](lessons/commit-07-typed-config.md), [go/03](go/03-configuration.md), [go/02](go/02-go-modules-and-layout.md) |
-| 08 | chưa làm |  |
+| 07 | xong | [commit-07](lessons/commit-07-typed-config.md), [go/03](go/03-configuration.md), [go/02](go/02-go-modules-and-layout.md) |
+| 08 | xong, chờ commit | [commit-08](lessons/commit-08-bff-shared-config.md), [go/03](go/03-configuration.md), [go/04](go/04-web-layer.md), [go/02](go/02-go-modules-and-layout.md) |
 | 09 | chưa làm |  |
 | 10 | chưa làm |  |
 | 11 | chưa làm |  |
@@ -115,8 +119,11 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 
 - 2026-12-10 — **Commit 07:** config typed cho invoice (`services/invoice/internal/config`, caarlos0/env + validator + godotenv), `.env.example`, fail fast trong `main.go`; topic doc `docs/go/03-configuration.md`. Mỗi service một `.env`; chưa tách `libs/config`.
 
+- 2026-12-10 — **Commit 08:** `libs/config` dùng chung (Base + `Load[T]`), service `bff` (cổng 8080) với `httputil.ReverseProxy` chuyển `/api/invoices...` sang invoice. Docs go/02, 03, 04. Thêm quy tắc tự chạy `commit-finish` vào CLAUDE.md.
+
 ## Review list
 
 - Xác nhận stack Go trước commit 03 (sqlc vs GORM, franz-go vs kafka-go). Đã chốt: Go thuần (ServeMux) trước, commit 18a đổi sang Gin, không dùng Fiber.
 - Go giữ 1.27.4 (quyết định ở commit 03, không nâng 1.27.5).
+- Commit 08: restart air nếu invoice bị tắt (coder `taskkill` theo tên); tự kiểm `curl -i localhost:8080/api/invoices` → 404 khi invoice chạy; đoạn server + shutdown lặp ở hai `main.go`.
 - Commit 03: bạn tự chạy thử `go tool air` (sửa `main.go`, lưu, xem build lại) và `bin/invoice.exe` + Ctrl+C (xem log `shutting down`, `stopped`); coder chưa kiểm chứng được hai việc này.

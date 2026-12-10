@@ -36,6 +36,7 @@ docker compose up -d                 # infrastructure (Mongo, Postgres, Kafka, R
 - Start a commit with the `commit-start` skill, finish it with `commit-finish`.
 - Implement only the current commit. When done: give a commit message, then **STOP**.
 - Never continue to the next commit until I say so. Never run `git commit`: I commit myself.
+- Run `commit-finish` automatically, without asking, as soon as the coder's work is done and the reviewer returns PASS, or as soon as a failed task (reviewer FAIL, build or live-run error) is fixed and re-checked. Do not wait for my go-ahead for this step. `commit-finish` still ends with the commit message and then **STOP**.
 - The message is written from the actual diff, not from the working title in `.claude/skills/commit-start/references/commit-specs.md`.
 
 ## Always
