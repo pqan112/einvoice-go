@@ -421,6 +421,29 @@ require (
 
 **`// indirect`** nghĩa là code của repo không `import` module đó trực tiếp. Nó có mặt vì module khác cần. Ở commit 03, `air` (hot reload) được thêm bằng `go get -tool`, nên chính `air` và các thư viện `air` dùng (`fsnotify`, `godotenv`, `fatih/color`, ...) đều là `indirect`. Khi code import trực tiếp một module, `go mod tidy` sẽ bỏ dấu `// indirect`.
 
+### Q: Vì sao `go.mod` có hai khối `require (...)` riêng? Có mục đích gì không? (câu hỏi của bạn trong buổi học)
+
+Hai khối chỉ để dễ đọc, Go không đổi cách build vì chúng. Từ Go 1.17, `go mod tidy` tự chia:
+
+- Khối đầu: dependency **trực tiếp** (code của repo có `import`). Ở commit 07: `caarlos0/env/v11`, `validator/v10`, `godotenv`.
+- Khối sau: dependency **gián tiếp**, mỗi dòng có `// indirect` (do thư viện khác kéo vào: `go-urn`, `x/crypto`, `x/text`, cả cây của `air`).
+
+Chỉ có comment `// indirect` mang ý nghĩa; tách khối là cách `go mod tidy` sắp xếp. Mục đích: nhìn khối đầu là biết repo thực sự dùng gì, khối sau là "hành lý" kéo theo. Review diff `go.mod` cũng gọn hơn.
+
+Vì sao commit 07 lại thành hai khối? Trước đó (commit 03–06) code chưa import thư viện ngoài nào, nên mọi dòng đều `// indirect` (chỉ có air) và chỉ có một khối. Commit 07 thêm `import` trực tiếp ba thư viện, nên `go mod tidy` tách chúng lên khối đầu. `godotenv` trước đây `indirect` (air dùng); giờ code ta import nó nên dấu `// indirect` bị bỏ và nó chuyển lên khối đầu.
+
+Nếu bạn tự sửa tay và đặt sai khối, `go build` vẫn chạy; lần `go mod tidy` sau sẽ sắp xếp lại. Nhắc lại ở [03-configuration](03-configuration.md).
+
+### Q: `go vet` là gì? (câu hỏi của bạn trong buổi học)
+
+Công cụ phân tích tĩnh có sẵn trong Go: đọc code (không chạy) và báo chỗ compile được nhưng gần như chắc chắn là bug. Ví dụ `fmt.Printf("%d", "abc")` (format không khớp kiểu), copy `sync.Mutex` theo giá trị, code không bao giờ chạy tới, struct tag sai cú pháp, quên gọi `cancel()` của `context.WithCancel`.
+
+```bash
+go vet ./...   # không in gì = sạch; có lỗi thì in file:line và exit code khác 0
+```
+
+Khác `go build` (chỉ kiểm tra cú pháp và kiểu) và `golangci-lint` (gộp nhiều linter, trong đó có các kiểm tra của vet). Bên NestJS gần với `tsc --noEmit` + một phần ESLint.
+
 **Làm sao biết cần thư viện nào**
 
 1. **Tự quyết khi viết code.** Cần chức năng nào thì dùng thư viện chuẩn (stdlib) trước; thiếu mới chọn thư viện ngoài. Stack đã chọn của repo nằm trong `CLAUDE.md` (`mongo-driver/v2`, `pgx`, `franz-go`, `gin`, ...).

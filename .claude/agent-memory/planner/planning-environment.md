@@ -13,3 +13,5 @@ metadata:
 - Some roadmap commits (e.g. 06 commit-msg hook) were already copied whole in commit 01: check `git log -- <path>` first; the diff may be docs only, so the message type changes.
 - `python -m unittest .githooks/x.py` fails (dot folder, "Empty module name"): run the test file directly.
 - Files copied from the Spring project (.githooks, scripts) can keep Spring constants: grep them for "spring" when planning a commit that touches them.
+- Verified 2026-12-10: caarlos0/env/v11 v11.4.2 (no .env loading), validator/v10 v10.30.6, godotenv v1.5.1 (latest, feature complete). memorygraph MCP still absent in planner runs.
+- `go run` and air run from the repo root: any relative path (e.g. per-service .env) is relative to the root, not the service folder.

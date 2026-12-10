@@ -4,12 +4,15 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 06 — commit-msg hook.
-- **Commit tiếp theo:** 07 — typed config từ env và .env.
+- **Commit đang làm:** 07 — typed config từ env và .env.
+- **Commit tiếp theo:** 08 — bff service và shared base config.
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 07: config typed bằng caarlos0/env v11 + validator v10 + godotenv; mỗi service một `.env` + `.env.example`; env var thật thắng file (`godotenv.Load`); `APP_NAME` bắt buộc; `LOG_LEVEL` chuỗi + oneof; chưa có `libs/config` (chờ bff ở 08); `.env.shared` chỉ thêm khi trùng hạ tầng gây đau (~19–30). Tag: einvoice-go, decision.
+- [pitfall] Commit 07: chạy binary ngoài gốc repo không thấy `.env` (đường dẫn tương đối); air `include_ext=["go"]` không theo dõi `.env`; Ctrl+C shutdown không test được qua script trên Windows. Tag: einvoice-go, pitfall.
 
 - [decision] Commit 06: giữ checker Python cho commit-msg, không port sang Go; commit chỉ verify + docs, message `docs/...`. Tag: einvoice-go, decision.
 - [pitfall] Commit 06: `python -m unittest .githooks/x.py` lỗi `Empty module name`, chạy thẳng file test; rule commitlint thật của NestJS ở `2de44d6`, không phải `a149e73`. Tag: einvoice-go, pitfall.
@@ -39,8 +42,8 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 03 | xong | [commit-03](lessons/commit-03-init-go-module.md), [go/02](go/02-go-modules-and-layout.md), [go/04](go/04-web-layer.md) |
 | 04 | xong, chờ commit | [commit-04](lessons/commit-04-shared-libs-health.md), [go/02](go/02-go-modules-and-layout.md), [go/04](go/04-web-layer.md) |
 | 05 | xong | [commit-05](lessons/commit-05-git-hooks-lint.md), [go/02](go/02-go-modules-and-layout.md) |
-| 06 | xong, chờ commit | [commit-06](lessons/commit-06-commit-msg-hook.md), [go/02](go/02-go-modules-and-layout.md) |
-| 07 | chưa làm |  |
+| 06 | xong | [commit-06](lessons/commit-06-commit-msg-hook.md), [go/02](go/02-go-modules-and-layout.md) |
+| 07 | xong, chờ commit | [commit-07](lessons/commit-07-typed-config.md), [go/03](go/03-configuration.md), [go/02](go/02-go-modules-and-layout.md) |
 | 08 | chưa làm |  |
 | 09 | chưa làm |  |
 | 10 | chưa làm |  |
@@ -109,6 +112,8 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - 2026-12-10 — **Commit 05:** `.golangci.yml` (gofumpt + goimports + linters thêm, sloglint kv-only), pre-commit chạy `golangci-lint run` (chặn), sửa `PROJECT_TAG` trong `filter-memories.py`. Không cần cài gofumpt riêng.
 
 - 2026-12-10 — **Commit 06:** kiểm tra và ghi tài liệu hook `commit-msg` (Python checker, rule NestJS `2de44d6`); không đổi code hook. Diff chỉ có docs.
+
+- 2026-12-10 — **Commit 07:** config typed cho invoice (`services/invoice/internal/config`, caarlos0/env + validator + godotenv), `.env.example`, fail fast trong `main.go`; topic doc `docs/go/03-configuration.md`. Mỗi service một `.env`; chưa tách `libs/config`.
 
 ## Review list
 

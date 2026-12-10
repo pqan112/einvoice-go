@@ -7,19 +7,27 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
 	"github.com/pqan/einvoice/libs/health"
+	"github.com/pqan/einvoice/services/invoice/internal/config"
 )
 
-const (
-	addr            = ":8081"
-	shutdownTimeout = 10 * time.Second
-)
+// envFile is relative to the working directory (the repo root for go run and air).
+const envFile = "services/invoice/.env"
 
 func main() {
-	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	cfg, err := config.Load(envFile)
+	if err != nil {
+		// Fail fast: the real logger needs the config, so use a plain one here.
+		slog.New(slog.NewTextHandler(os.Stderr, nil)).Error("invalid config", "error", err)
+		os.Exit(1)
+	}
+
+	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.SlogLevel()}))
+	addr := ":" + strconv.Itoa(cfg.Port)
 
 	mux := http.NewServeMux()
 	health.Register(mux)
@@ -37,7 +45,7 @@ func main() {
 	// The server goroutine reports its error here; buffered so it never blocks.
 	errCh := make(chan error, 1)
 	go func() {
-		logger.Info("listening", "addr", addr)
+		logger.Info("listening", "service", cfg.AppName, "addr", addr)
 		errCh <- srv.ListenAndServe()
 	}()
 
@@ -49,7 +57,7 @@ func main() {
 		}
 	case <-ctx.Done():
 		logger.Info("shutting down")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 		defer cancel()
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			logger.Error("shutdown failed", "error", err)
