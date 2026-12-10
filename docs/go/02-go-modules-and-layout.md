@@ -398,3 +398,37 @@ github.com/air-verse/air v1.67.5/go.mod h1:...
 - Commit cả `go.mod` lẫn `go.sum`. Thiếu `go.sum` thì máy khác (CI, đồng đội) không kiểm tra được và có thể lỗi `missing go.sum entry`.
 - Không sửa tay. Hash sai thì dùng `go mod tidy`; không bao giờ xoá dòng để "qua" lỗi `SECURITY ERROR`, vì đó là dấu hiệu nội dung module bị đổi.
 - Khác `pnpm-lock.yaml`/`package-lock.json` bên NestJS: file lock của Node *chọn* phiên bản (cây phụ thuộc chính xác). `go.sum` *không chọn* gì, chỉ kiểm chứng. Phiên bản do `go.mod` quyết định (thuật toán MVS: chọn phiên bản tối thiểu thoả mọi yêu cầu).
+
+### Q: Các dòng trong `require (...)` là thư viện phải không? Làm sao biết dự án cần cài thư viện nào? (câu hỏi của bạn trong buổi học)
+
+Đúng, mỗi dòng trong `require` là một module (thư viện) mà dự án phụ thuộc, kèm version:
+
+```go
+require (
+    github.com/air-verse/air v1.67.5 // indirect
+    github.com/fsnotify/fsnotify v1.9.0 // indirect
+    ...
+)
+```
+
+**`// indirect`** nghĩa là code của repo không `import` module đó trực tiếp. Nó có mặt vì module khác cần. Ở commit 03, `air` (hot reload) được thêm bằng `go get -tool`, nên chính `air` và các thư viện `air` dùng (`fsnotify`, `godotenv`, `fatih/color`, ...) đều là `indirect`. Khi code import trực tiếp một module, `go mod tidy` sẽ bỏ dấu `// indirect`.
+
+**Làm sao biết cần thư viện nào**
+
+1. **Tự quyết khi viết code.** Cần chức năng nào thì dùng thư viện chuẩn (stdlib) trước; thiếu mới chọn thư viện ngoài. Stack đã chọn của repo nằm trong `CLAUDE.md` (`mongo-driver/v2`, `pgx`, `franz-go`, `gin`, ...).
+2. **Viết `import` trước, để Go ghi `go.mod` sau.** Khác Node (`npm install` trước rồi mới `import`):
+
+   | Lệnh | Tác dụng |
+   | ---- | -------- |
+   | `go get <module>@<version>` | thêm hoặc nâng version một module |
+   | `go get -tool <module>@<version>` | thêm công cụ dev (như `air`), ghi vào directive `tool` |
+   | `go mod tidy` | thêm module code đang import mà `go.mod` thiếu, xoá module không dùng nữa |
+
+3. **Clone dự án có sẵn thì không phải chọn gì.** `go.mod` + `go.sum` đã liệt kê đủ. `go build ./...` hoặc `go mod download` tự tải về module cache.
+4. **Xem dự án đang dùng gì:**
+
+   | Lệnh | Cho biết |
+   | ---- | -------- |
+   | `go list -m all` | mọi module (trực tiếp + gián tiếp) |
+   | `go mod graph` | module nào cần module nào |
+   | `go mod why <module>` | vì sao module này có mặt |

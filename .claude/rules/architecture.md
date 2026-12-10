@@ -1,9 +1,9 @@
 ---
 paths:
-  - 'services/**'
-  - 'libs/**'
-  - 'proto/**'
-  - 'docker/**'
+  - "services/**"
+  - "libs/**"
+  - "proto/**"
+  - "docker/**"
 ---
 
 # Architecture
@@ -23,14 +23,14 @@ Stripe webhook ──► bff ──► invoice: status PAID
 
 ## Communication choices
 
-| Need                                        | Choice                                                         | NestJS version              |
-| ------------------------------------------- | -------------------------------------------------------------- | --------------------------- |
-| Client → system                             | BFF with `net/http` (Gin from commit 18a) + `httputil.ReverseProxy`                       | `apps/bff`                  |
-| Sync internal call, simple CRUD             | small typed client per service in `libs/<svc>-api` over `net/http` | TCP transport               |
-| Sync internal call, frequent, strict schema | gRPC + `.proto` in `proto/` (buf)                              | gRPC authorizer/user-access |
-| Async event                                 | Kafka with `franz-go` (producer + consumer group)              | Kafka emit                  |
-| Multi-service transaction                   | Saga orchestration, state in Mongo                             | `libs/saga-orchestration`   |
-| Retry / concurrency limit                   | small helper in `libs/` (backoff + `errgroup`/semaphore)       | -                           |
+| Need                                        | Choice                                                              | NestJS version              |
+| ------------------------------------------- | ------------------------------------------------------------------- | --------------------------- |
+| Client → system                             | BFF with `net/http` (Gin from commit 18a) + `httputil.ReverseProxy` | `apps/bff`                  |
+| Sync internal call, simple CRUD             | small typed client per service in `libs/<svc>-api` over `net/http`  | TCP transport               |
+| Sync internal call, frequent, strict schema | gRPC + `.proto` in `proto/` (buf)                                   | gRPC authorizer/user-access |
+| Async event                                 | Kafka with `franz-go` (producer + consumer group)                   | Kafka emit                  |
+| Multi-service transaction                   | Saga orchestration, state in Mongo                                  | `libs/saga-orchestration`   |
+| Retry / concurrency limit                   | small helper in `libs/` (backoff + `errgroup`/semaphore)            | -                           |
 
 Why not:
 
