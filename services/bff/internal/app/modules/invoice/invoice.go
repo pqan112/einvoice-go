@@ -12,10 +12,10 @@ import (
 )
 
 // New returns a reverse proxy to target.
-// It uses the default transport (dial and TLS timeouts, no overall timeout) for now;
-// libs/httpclient will own the transport settings later.
-func New(target *url.URL, logger *slog.Logger) *httputil.ReverseProxy {
+// transport comes from libs/httpclient (shared connection pool); no overall timeout, so streamed bodies are not cut.
+func New(target *url.URL, transport http.RoundTripper, logger *slog.Logger) *httputil.ReverseProxy {
 	return &httputil.ReverseProxy{
+		Transport: transport,
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.SetURL(target)
 			pr.SetXForwarded()

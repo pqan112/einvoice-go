@@ -6,6 +6,9 @@
 - **`http.Client` / `Transport`**: `Client` gửi request và giữ `Timeout`; `Transport` lo kết nối thật (pool, TLS). `http.DefaultClient` không có timeout nên không dùng.
 - **`context` cancellation**: `ctx` truyền vào `NewRequestWithContext`; khi client ngắt kết nối hoặc hết hạn, request đang bay bị huỷ.
 - **`url.PathEscape`**: mã hoá một đoạn path (`a/b` thành `a%2Fb`) để id chứa `/` không bị tách thành 2 segment.
+- **Transport / connection pool (commit 15)**: `Transport` giữ các kết nối TCP đã mở để request sau dùng lại, như một bãi xe có sẵn xe chờ; không có pool thì mỗi request phải bắt tay TCP lại.
+- **Keep-alive**: giữ kết nối mở sau khi xong request để tái dùng. `MaxIdleConnsPerHost` là số kết nối rảnh tối đa giữ lại cho mỗi host.
+- **`Timeout` vs dial timeout (commit 15)**: `Client.Timeout` tính cả cuộc gọi (kết nối, gửi, chờ, đọc body); dial timeout chỉ tính bước mở kết nối TCP. Dial ngắn giúp phát hiện host chết nhanh.
 - **Pattern precedence (ServeMux)**: pattern cụ thể hơn thắng. `GET /api/invoices/{id}` thắng prefix `/api/invoices/`.
 
 ## What I learned
@@ -13,10 +16,13 @@
 - (commit 14) bff gọi invoice qua `libs/invoiceapi`, chỉ dùng `net/http`.
 - Mỗi hop một envelope: client decode `dto.Response[Invoice]`, trả `.Data`; bff bọc lại với processId của bff.
 - Lỗi upstream (down, non-200) đều thành 500 chung ở route typed; proxy vẫn trả 502.
+- (commit 15) `libs/httpclient.New(cfg)` tạo một `*http.Client` duy nhất cho bff: timeout 5s, dial 2s, pool 20 kết nối rảnh mỗi host, chỉnh bằng env. `Transport` được clone từ `http.DefaultTransport` để giữ proxy, HTTP/2, TLS timeout.
+- (commit 15) Reverse proxy dùng chung `client.Transport` (chung pool) nhưng KHÔNG dùng `Client.Timeout`, vì timeout tổng sẽ cắt response dạng stream.
 
 ## So sánh với bản NestJS
 
 - `D:\workspace\einvoice\apps\bff\src\app\app.controller.ts` + `app.module.ts` (ClientsModule TCP 3301): `ClientProxy.send('get_invoice', 1)`. Go: HTTP + `invoiceapi.Client`.
+- (commit 15) `D:\workspace\einvoice\libs\configuration\src\lib\tcp.config.ts` (commit `9b8e9ce`): provider TCP dùng chung cho các service. Go: `libs/httpclient.Config`. Khác: NestJS để host/port mỗi service trong config chung; Go chỉ chung timeout + transport, `INVOICE_URL` vẫn nằm trong config từng service.
 - `apps\api\src\main.ts` (connectMicroservice) + `app.controller.ts` (`@MessagePattern('get_invoice')`): Go: route `GET /invoices/{id}` trong `services/invoice/internal/app/modules/invoice/invoice.go`.
 
 ## Core concept
@@ -33,13 +39,24 @@ GET /api/invoices/42 -> bff (invoiceapi.Client) -> GET /invoices/42 -> invoice
 
 - `libs/invoiceapi/invoiceapi.go`: `Invoice`, `Client`, `New(baseURL, httpClient)`, `GetInvoice`.
 - `services/bff/internal/app/modules/invoice/handler.go`: handler mỏng, lỗi qua `filters.WriteError`.
-- `services/bff/internal/app/app.go`: `http.Client{Timeout: 5s}` (tạm, commit 15 chuyển sang `libs/httpclient`).
+- `services/bff/internal/app/app.go`: (commit 14) `http.Client{Timeout: 5s}` hard-code; (commit 15) thay bằng `httpclient.New(cfg.HTTPClient)`, tạo một lần đầu `New`.
+- (commit 15) `libs/httpclient/httpclient.go`: `Config` (3 biến env `HTTP_CLIENT_*`) + `New`. bff `config.Config` có field `HTTPClient httpclient.Config`; env và validator tự đi vào struct lồng.
+- (commit 15) `services/bff/internal/app/modules/invoice/invoice.go`: `New(target, transport, logger)` gán `ReverseProxy.Transport`.
 
 ## Important code
 
 ```go
 u := c.baseURL.JoinPath("invoices", url.PathEscape(id))
 req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+```
+
+(commit 15)
+
+```go
+transport := http.DefaultTransport.(*http.Transport).Clone()
+transport.DialContext = (&net.Dialer{Timeout: cfg.DialTimeout, KeepAlive: 30 * time.Second}).DialContext
+transport.MaxIdleConnsPerHost = cfg.MaxIdleConnsPerHost
+return &http.Client{Transport: transport, Timeout: cfg.Timeout}
 ```
 
 Kết quả chạy thật:
@@ -58,10 +75,12 @@ $ curl localhost:8080/api/invoices         -> 502 (qua proxy)
 
 ## Common mistakes
 
-- Dùng `http.DefaultClient` (không timeout); quên `resp.Body.Close()`; nối chuỗi path không escape.
+- Dùng `http.DefaultClient` (không timeout); đặt `Client.Timeout` rồi dùng chung cho reverse proxy (cắt stream); quên `resp.Body.Close()`; nối chuỗi path không escape.
 
 ## Interview questions
 
+- Vì sao proxy dùng chung Transport mà không dùng chung Timeout?
+- Vì sao clone `DefaultTransport` thay vì `&http.Transport{}` trống?
 - Vì sao inject `*http.Client` thay vì tự tạo trong client?
 - Pattern nào thắng khi `GET /a/{id}` và `/a/` cùng khớp?
 
