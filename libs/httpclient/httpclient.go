@@ -2,10 +2,11 @@
 //
 // http.DefaultClient has no timeout, so one slow upstream would hang a request forever.
 // New sets an overall timeout and a dial timeout, and owns the Transport (the connection pool).
-// Commit 16 wraps that Transport with a logging RoundTripper here.
+// The Transport is wrapped by a logging RoundTripper, so every outbound call logs one line.
 package httpclient
 
 import (
+	"log/slog"
 	"net"
 	"net/http"
 	"time"
@@ -23,9 +24,9 @@ type Config struct {
 
 // New returns a client with its own Transport cloned from the default one.
 // A reverse proxy should reuse client.Transport but not client.Timeout, which would cut streamed bodies.
-func New(cfg Config) *http.Client {
+func New(cfg Config, logger *slog.Logger) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.DialContext = (&net.Dialer{Timeout: cfg.DialTimeout, KeepAlive: 30 * time.Second}).DialContext
 	transport.MaxIdleConnsPerHost = cfg.MaxIdleConnsPerHost
-	return &http.Client{Transport: transport, Timeout: cfg.Timeout}
+	return &http.Client{Transport: &loggingTransport{next: transport, logger: logger}, Timeout: cfg.Timeout}
 }

@@ -11,6 +11,8 @@
 - **`Timeout` vs dial timeout (commit 15)**: `Client.Timeout` tính cả cuộc gọi (kết nối, gửi, chờ, đọc body); dial timeout chỉ tính bước mở kết nối TCP. Dial ngắn giúp phát hiện host chết nhanh.
 - **Pattern precedence (ServeMux)**: pattern cụ thể hơn thắng. `GET /api/invoices/{id}` thắng prefix `/api/invoices/`.
 
+- **RoundTripper** (commit 16): interface một method `RoundTrip(*http.Request) (*http.Response, error)`; `http.Client` giao việc gửi request thật cho nó. `http.Transport` là bản mặc định. Bọc RoundTripper giống middleware nhưng ở phía client gọi đi.
+
 ## What I learned
 
 - (commit 14) bff gọi invoice qua `libs/invoiceapi`, chỉ dùng `net/http`.
@@ -24,6 +26,8 @@
 - `D:\workspace\einvoice\apps\bff\src\app\app.controller.ts` + `app.module.ts` (ClientsModule TCP 3301): `ClientProxy.send('get_invoice', 1)`. Go: HTTP + `invoiceapi.Client`.
 - (commit 15) `D:\workspace\einvoice\libs\configuration\src\lib\tcp.config.ts` (commit `9b8e9ce`): provider TCP dùng chung cho các service. Go: `libs/httpclient.Config`. Khác: NestJS để host/port mỗi service trong config chung; Go chỉ chung timeout + transport, `INVOICE_URL` vẫn nằm trong config từng service.
 - `apps\api\src\main.ts` (connectMicroservice) + `app.controller.ts` (`@MessagePattern('get_invoice')`): Go: route `GET /invoices/{id}` trong `services/invoice/internal/app/modules/invoice/invoice.go`.
+
+(commit 16) Interceptor NestJS `libs/interceptors/src/lib/tcpLogging.interceptor.ts` (a329eb4) log Start/End mỗi message TCP. Bản Go: `libs/httpclient/logging.go` bọc Transport, một dòng sau mỗi lời gọi đi.
 
 ## Core concept
 
@@ -73,9 +77,28 @@ $ curl localhost:8080/api/invoices/42      -> 500 {"message":"internal server er
 $ curl localhost:8080/api/invoices         -> 502 (qua proxy)
 ```
 
+(commit 16) Logging RoundTripper:
+
+```go
+func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	start := time.Now()
+	resp, err := t.next.RoundTrip(req)
+	// log process_id, method, host, path, duration, status; Error nếu err hoặc >=500, Warn nếu >=400
+	return resp, err
+}
+// New: &http.Client{Transport: &loggingTransport{next: transport, logger: logger}, Timeout: cfg.Timeout}
+```
+
+```text
+level=INFO msg="outbound http call" process_id=01a26b19-... method=GET host=localhost:18081 path=/invoices/abc duration=13ms status=200
+level=WARN msg="outbound http call" ... path=/invoices/ status=404
+```
+
+Proxy dùng chung `client.Transport` nên lời gọi qua proxy cũng được log; `process_id` lấy từ context request.
+
 ## Common mistakes
 
-- Dùng `http.DefaultClient` (không timeout); đặt `Client.Timeout` rồi dùng chung cho reverse proxy (cắt stream); quên `resp.Body.Close()`; nối chuỗi path không escape.
+- Trong RoundTripper: đọc/đóng `resp.Body` (làm hỏng caller), log query/header/body (lộ dữ liệu), sửa `req` tại chỗ (phải clone). Dùng `http.DefaultClient` (không timeout); đặt `Client.Timeout` rồi dùng chung cho reverse proxy (cắt stream); quên `resp.Body.Close()`; nối chuỗi path không escape.
 
 ## Interview questions
 
@@ -84,9 +107,14 @@ $ curl localhost:8080/api/invoices         -> 502 (qua proxy)
 - Vì sao inject `*http.Client` thay vì tự tạo trong client?
 - Pattern nào thắng khi `GET /a/{id}` và `/a/` cùng khớp?
 
+- Vì sao RoundTripper không được đọc hay đóng `resp.Body`?
+
 ## Things I should remember
 
+- RoundTripper chỉ log metadata, không đụng `resp.Body`.
 - Một envelope mỗi hop; processId chưa truyền xuyên service (commit 17).
+
+- Giải thích vì sao RoundTripper không được sửa `req` trực tiếp, rồi viết một RoundTripper thêm header (commit 17).
 
 ## Exercises
 

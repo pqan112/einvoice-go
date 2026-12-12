@@ -21,7 +21,7 @@ const APIPrefix = "/api"
 
 // New returns the handler of the whole service.
 func New(cfg config.Config, logger *slog.Logger) http.Handler {
-	client := httpclient.New(cfg.HTTPClient)
+	client := httpclient.New(cfg.HTTPClient, logger)
 	invoiceProxy := invoice.New(cfg.InvoiceURL, client.Transport, logger)
 
 	mux := http.NewServeMux()

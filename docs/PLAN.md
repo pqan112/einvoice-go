@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 15 (xong, chờ commit).
-- **Commit tiếp theo:** 16.
+- **Commit đang làm:** 16 (xong, chờ commit).
+- **Commit tiếp theo:** 17.
 
 ## Quyết định chờ lưu
 
@@ -80,8 +80,8 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 12a | xong | [commit-12a](lessons/commit-12a-folder-structure.md), [go/04](go/04-web-layer.md) |
 | 13 | xong | [commit-13](lessons/commit-13-error-handler.md), [go/04](go/04-web-layer.md) |
 | 14 | xong | [commit-14](lessons/commit-14-typed-client.md), [go/05](go/05-http-client.md) |
-| 15 | xong, chờ commit | [commit-15](lessons/commit-15-httpclient.md), [go/05](go/05-http-client.md) |
-| 16 | chưa làm |  |
+| 15 | xong | [commit-15](lessons/commit-15-httpclient.md), [go/05](go/05-http-client.md) |
+| 16 | xong, chờ commit | [commit-16](lessons/commit-16-log-http-calls.md), [go/05](go/05-http-client.md) |
 | 17 | chưa làm |  |
 | 18 | chưa làm |  |
 | 18a | chưa làm | |
@@ -152,6 +152,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - 2026-12-10 — **Commit 10:** `libs/openapi.Register` nhận thêm `Link`; trang `/api/docs` của bff có dropdown bff | invoice (spec invoice proxy qua `/api/docs/invoice/openapi.yaml`); log URL docs lúc khởi động ở bff và invoice.
 
 - 2026-12-10 — **Commit 11:** `libs/httpx` (`ProcessID` + `RequestLog`) trong cả invoice và bff; process ID UUIDv7 đi suốt bff → invoice qua header `X-Process-Id` (bff proxy gắn ID, xóa header trùng ở response); một dòng log mỗi request. Không thêm dependency.
+- 2026-12-12 — **Commit 16:** `loggingTransport` (RoundTripper) trong `libs/httpclient`, log mỗi call đi ra của bff. Docs go/05 + lesson 16.
 - 2026-12-12 — **Commit 15:** `libs/httpclient` (`Config` + `New`, timeout/dial/pool qua env), bff tạo client một lần, typed client và reverse proxy dùng chung Transport. Docs go/05 + lesson 15.
 
 ## Review list
