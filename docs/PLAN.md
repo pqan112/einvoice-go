@@ -4,12 +4,14 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 17 (xong, chờ commit; 16 cũng chờ commit).
-- **Commit tiếp theo:** 18.
+- **Commit đang làm:** 18 (xong, chờ commit).
+- **Commit tiếp theo:** 18a.
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 18: thay decorator NestJS bằng cặp helper `WithProcessID`/`ProcessIDFrom` trong `libs/middlewares`; không viết helper `RequestParam` vì `r.PathValue` đủ và Gin (18a) đổi cách đọc param. Tag: einvoice-go, decision.
 
 - [decision] Commit 17: `X-Process-Id` được gắn ở `processIDTransport` trong `libs/httpclient` (clone request, đọc từ ctx), không ở từng typed client; không tạo DTO request/response kiểu NestJS vì header + context + `dto.Response` đã đủ. Tag: einvoice-go, decision.
 - [pitfall] Commit 17: `RoundTripper` không được sửa request của caller, phải `req.Clone` trước `Header.Set`; trước commit này `GET /api/invoices/{id}` qua typed client làm invoice sinh process ID mới. Tag: einvoice-go, pitfall.
@@ -84,9 +86,9 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 13 | xong | [commit-13](lessons/commit-13-error-handler.md), [go/04](go/04-web-layer.md) |
 | 14 | xong | [commit-14](lessons/commit-14-typed-client.md), [go/05](go/05-http-client.md) |
 | 15 | xong | [commit-15](lessons/commit-15-httpclient.md), [go/05](go/05-http-client.md) |
-| 16 | xong, chờ commit | [commit-16](lessons/commit-16-log-http-calls.md), [go/05](go/05-http-client.md) |
-| 17 | xong, chờ commit | [commit-17](lessons/commit-17-process-id-propagation.md), [go/05](go/05-http-client.md) |
-| 18 | chưa làm |  |
+| 16 | xong | [commit-16](lessons/commit-16-log-http-calls.md), [go/05](go/05-http-client.md) |
+| 17 | xong | [commit-17](lessons/commit-17-process-id-propagation.md), [go/05](go/05-http-client.md) |
+| 18 | xong, chờ commit | [commit-18](lessons/commit-18-context-helpers.md), [go/04](go/04-web-layer.md) |
 | 18a | chưa làm | |
 | 19 | chưa làm |  |
 | 20 | chưa làm |  |
@@ -155,6 +157,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - 2026-12-10 — **Commit 10:** `libs/openapi.Register` nhận thêm `Link`; trang `/api/docs` của bff có dropdown bff | invoice (spec invoice proxy qua `/api/docs/invoice/openapi.yaml`); log URL docs lúc khởi động ở bff và invoice.
 
 - 2026-12-10 — **Commit 11:** `libs/httpx` (`ProcessID` + `RequestLog`) trong cả invoice và bff; process ID UUIDv7 đi suốt bff → invoice qua header `X-Process-Id` (bff proxy gắn ID, xóa header trùng ở response); một dòng log mỗi request. Không thêm dependency.
+- 2026-12-12 — **Commit 18:** thêm `WithProcessID` cạnh `ProcessIDFrom` (context helper có kiểu, thay decorator NestJS). Docs go/04 + lesson 18.
 - 2026-12-12 — **Commit 17:** `processIDTransport` trong `libs/httpclient` gắn `X-Process-Id` từ context vào mọi call đi ra, nên typed client giữ cùng process ID bff → invoice. Docs go/05 + lesson 17.
 - 2026-12-12 — **Commit 16:** `loggingTransport` (RoundTripper) trong `libs/httpclient`, log mỗi call đi ra của bff. Docs go/05 + lesson 16.
 - 2026-12-12 — **Commit 15:** `libs/httpclient` (`Config` + `New`, timeout/dial/pool qua env), bff tạo client một lần, typed client và reverse proxy dùng chung Transport. Docs go/05 + lesson 15.

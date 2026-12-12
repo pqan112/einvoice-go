@@ -698,3 +698,37 @@ level=WARN  msg="http request" ... path=/nope status=404 ...   # 404 của mux: 
 2. Set header trước `WriteHeader`.
 3. Lỗi trả ra client = lỗi đã map; mọi thứ khác là 500 chung chung, chi tiết chỉ ở log.
 4. Không import `filters` hay `dto` từ `middlewares`.
+
+## Commit 18: context helper có kiểu (thay decorator của NestJS)
+
+### Thuật ngữ (đọc trước)
+
+- **Decorator**: cú pháp `@ProcessId()` của NestJS gắn vào tham số handler để lấy dữ liệu của request. Go không có cú pháp này.
+- **Context key**: khoá để cất một giá trị vào `context.Context`. Dùng kiểu private (`type ctxKey struct{}`) để package khác không đọc hay ghi đè nhầm; giống một ngăn tủ chỉ package này có chìa.
+- **Helper có kiểu**: cặp hàm `WithX(ctx, v)` (cất) và `XFrom(ctx)` (lấy) để người gọi không phải tự ép `any` về kiểu thật.
+
+### Làm gì
+
+`libs/middlewares/processid.go` thêm `WithProcessID(ctx, id)` cạnh `ProcessIDFrom(ctx)`. Middleware `ProcessID` gọi `WithProcessID` thay vì `context.WithValue` trực tiếp, nên chỉ một file biết key và kiểu của giá trị.
+
+```go
+r = r.WithContext(WithProcessID(r.Context(), id))
+// ở nơi khác (dto, filters, httpclient, RequestLog):
+id := middlewares.ProcessIDFrom(r.Context())
+```
+
+### So với NestJS
+
+- `libs/decorators/src/lib/processId.decorator.ts` (`@ProcessId()`) tương ứng `ProcessIDFrom(ctx)`. NestJS sinh ID mới nếu thiếu; Go đã sinh ID trong middleware `ProcessID`, nên handler luôn có ID.
+- `@RequestParams('id')` tương ứng `r.PathValue("id")` của stdlib.
+
+### Lựa chọn đã bỏ
+
+- Helper `RequestParam(r, "id")` tự viết: `r.PathValue` đã đủ, và Gin ở commit 18a đổi cách đọc param nên viết bây giờ là bỏ công.
+- Nhét cả struct "request info" vào context: một khoá mỗi giá trị, đọc rõ hơn.
+
+### Cần nhớ
+
+1. Context bất biến: `WithValue` trả context mới, phải gán lại vào request bằng `WithContext`.
+2. Giá trị trong context chỉ cho dữ liệu theo request (process ID), không dùng để truyền tham số nghiệp vụ.
+3. Thiếu giá trị thì `XFrom` trả zero value (`""`), không panic.

@@ -24,11 +24,15 @@ func ProcessID(next http.Handler) http.Handler {
 		}
 		// Headers are frozen after the first write, so set it before next runs.
 		w.Header().Set(ProcessIDHeader, id)
-		// Context is immutable: WithValue returns a new context, WithContext returns a new request.
-		ctx := context.WithValue(r.Context(), ctxKey{}, id)
-		r = r.WithContext(ctx)
+		// Context is immutable: WithProcessID returns a new context, WithContext returns a new request.
+		r = r.WithContext(WithProcessID(r.Context(), id))
 		next.ServeHTTP(w, r)
 	})
+}
+
+// WithProcessID returns a copy of ctx that carries the process ID; read it back with ProcessIDFrom.
+func WithProcessID(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, ctxKey{}, id)
 }
 
 // ProcessIDFrom returns the process ID stored by ProcessID, or "" when there is none.
