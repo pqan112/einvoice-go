@@ -47,7 +47,8 @@ type Link struct {
 // The page lists this spec first, then the extra specs in more (for example another service's spec).
 func Register(mux *http.ServeMux, prefix, title string, spec []byte, more ...Link) {
 	specURL := prefix + "/openapi.yaml"
-	links := append([]Link{{Name: title, URL: specURL}}, more...)
+	self := Link{Name: title, URL: specURL}
+	links := append([]Link{self}, more...)
 
 	mux.HandleFunc("GET "+specURL, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/yaml")
@@ -60,7 +61,7 @@ func Register(mux *http.ServeMux, prefix, title string, spec []byte, more ...Lin
 		data := struct {
 			Title string
 			URLs  []Link
-		}{title, links}
+		}{Title: title, URLs: links}
 		if err := page.Execute(&buf, data); err != nil {
 			http.Error(w, "render docs page", http.StatusInternalServerError)
 			return

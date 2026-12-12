@@ -67,13 +67,15 @@ func livenessHandler(w http.ResponseWriter, _ *http.Request) {
 	if mem.HeapAlloc > maxHeapBytes {
 		heap.Status = "down"
 	}
-	writeHealth(w, newHealthResponse(map[string]indicator{"memory_heap": heap}))
+	checks := map[string]indicator{"memory_heap": heap}
+	writeHealth(w, newHealthResponse(checks))
 }
 
 // readinessHandler: can the service take traffic? No dependencies yet;
 // later commits add Mongo, Postgres, Redis and Kafka pings here.
 func readinessHandler(w http.ResponseWriter, _ *http.Request) {
-	writeHealth(w, newHealthResponse(map[string]indicator{}))
+	checks := map[string]indicator{}
+	writeHealth(w, newHealthResponse(checks))
 }
 
 // startupHandler: has the service finished booting?

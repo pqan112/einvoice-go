@@ -1,9 +1,9 @@
 ---
 paths:
-  - '**/*.go'
-  - '**/go.mod'
-  - '**/*.proto'
-  - '**/*.sql'
+  - "**/*.go"
+  - "**/go.mod"
+  - "**/*.proto"
+  - "**/*.sql"
 ---
 
 # Coding rules (Go)
@@ -25,6 +25,7 @@ paths:
 - Shared HTTP client config (timeouts, transport, headers, logging round-tripper) lives once in `libs/httpclient`. Never use `http.DefaultClient` (no timeout).
 - External providers (Stripe, Cloudinary): official SDK, no hand-written HTTP.
 - Shared code goes in `libs/` only when two or more services use it.
+- Readability over brevity: one step per line. Name each intermediate value instead of nesting calls or composite literals in one expression (e.g. wrap a transport in a named variable per layer, then build the client). Split a line that needs more than one read to understand, even if it fits the line limit.
 - Format with `gofumpt`; lint with `golangci-lint`. Exported names have a doc comment only when the name is not enough.
 
 ## Layout

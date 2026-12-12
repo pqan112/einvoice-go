@@ -30,8 +30,8 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 		// The browser only reaches bff (in Docker invoice is private, and a call to another port needs CORS),
 		// so bff forwards the invoice spec: /api/docs/invoice/openapi.yaml reaches invoice as /openapi.yaml.
 		invoiceDocs := APIPrefix + "/docs/invoice"
-		openapi.Register(mux, APIPrefix, "eInvoice bff API", docs.Spec,
-			openapi.Link{Name: "eInvoice invoice API", URL: invoiceDocs + "/openapi.yaml"})
+		invoiceLink := openapi.Link{Name: "eInvoice invoice API", URL: invoiceDocs + "/openapi.yaml"}
+		openapi.Register(mux, APIPrefix, "eInvoice bff API", docs.Spec, invoiceLink)
 		mux.Handle("GET "+invoiceDocs+"/openapi.yaml", http.StripPrefix(invoiceDocs, invoiceProxy))
 	}
 

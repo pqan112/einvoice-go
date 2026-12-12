@@ -26,7 +26,8 @@ type Config struct {
 // A reverse proxy should reuse client.Transport but not client.Timeout, which would cut streamed bodies.
 func New(cfg Config, logger *slog.Logger) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.DialContext = (&net.Dialer{Timeout: cfg.DialTimeout, KeepAlive: 30 * time.Second}).DialContext
+	dialer := &net.Dialer{Timeout: cfg.DialTimeout, KeepAlive: 30 * time.Second}
+	transport.DialContext = dialer.DialContext
 	transport.MaxIdleConnsPerHost = cfg.MaxIdleConnsPerHost
 	withProcessID := &processIDTransport{next: transport}
 	withLogging := &loggingTransport{next: withProcessID, logger: logger}

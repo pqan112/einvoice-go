@@ -26,7 +26,9 @@ func main() {
 		os.Exit(1)
 	}
 
-	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.SlogLevel()}))
+	logOpts := &slog.HandlerOptions{Level: cfg.SlogLevel()}
+	logHandler := slog.NewTextHandler(os.Stdout, logOpts)
+	logger := slog.New(logHandler)
 	addr := ":" + strconv.Itoa(cfg.Port)
 
 	srv := &http.Server{
@@ -42,9 +44,14 @@ func main() {
 	// The server goroutine reports its error here; buffered so it never blocks.
 	errCh := make(chan error, 1)
 	go func() {
-		logger.Info("listening", "service", cfg.AppName, "addr", addr, "invoice_url", cfg.InvoiceURL.String())
+		logger.Info("listening",
+			"service", cfg.AppName,
+			"addr", addr,
+			"invoice_url", cfg.InvoiceURL.String(),
+		)
 		if cfg.DocsEnabled {
-			logger.Info("api docs available", "url", "http://localhost"+addr+app.APIPrefix+"/docs")
+			docsURL := "http://localhost" + addr + app.APIPrefix + "/docs"
+			logger.Info("api docs available", "url", docsURL)
 		}
 		errCh <- srv.ListenAndServe()
 	}()

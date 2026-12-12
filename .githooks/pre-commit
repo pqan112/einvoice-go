@@ -1,6 +1,6 @@
 #!/bin/sh
 # Tracked pre-commit hook. One-time install: git config core.hooksPath .githooks
-# 1. golangci-lint fmt (gofumpt + goimports) on staged Go files, re-stage them (failure blocks the commit)
+# 1. golangci-lint fmt (gofumpt + goimports) on staged Go files without unstaged changes, re-stage them (failure blocks the commit)
 # 2. golangci-lint run on the whole module (failure blocks the commit); without golangci-lint: go vet ./...
 # 3. refresh graphify + memorygraph export in parallel with step 1-2 (failure only warns, never blocks)
 
@@ -32,21 +32,24 @@ memorygraph_pid=$!
 staged=$(git diff --cached --name-only --diff-filter=ACMR -- '*.go')
 
 if [ -n "$staged" ]; then
+    # Files with unstaged changes are committed as staged; we must not fmt + re-add them,
+    # because git add would also stage the unstaged part.
     partial=$(for f in $staged; do git diff --name-only -- "$f"; done)
     if [ -n "$partial" ]; then
-        echo "pre-commit: these staged Go files also have unstaged changes:" >&2
+        echo "pre-commit: warning, staged Go files with unstaged changes (not formatted here, only linted):" >&2
         echo "$partial" >&2
-        echo "Stage them fully or stash the rest, then commit again." >&2
-        exit 1
     fi
+    fmt_files=$(for f in $staged; do echo "$partial" | grep -qxF "$f" || echo "$f"; done)
     if command -v golangci-lint >/dev/null 2>&1; then
-        # shellcheck disable=SC2086
-        golangci-lint fmt $staged || {
-            echo "pre-commit: golangci-lint fmt failed, commit blocked." >&2
-            exit 1
-        }
-        # shellcheck disable=SC2086
-        git add -- $staged
+        if [ -n "$fmt_files" ]; then
+            # shellcheck disable=SC2086
+            golangci-lint fmt $fmt_files || {
+                echo "pre-commit: golangci-lint fmt failed, commit blocked." >&2
+                exit 1
+            }
+            # shellcheck disable=SC2086
+            git add -- $fmt_files
+        fi
         golangci-lint run || {
             echo "pre-commit: golangci-lint run failed, commit blocked." >&2
             exit 1

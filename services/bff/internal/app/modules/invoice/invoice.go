@@ -29,7 +29,12 @@ func New(target *url.URL, transport http.RoundTripper, logger *slog.Logger) *htt
 		},
 		// The default handler logs with the log package; use slog and answer 502 in the error envelope.
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			logger.Error("proxy error", "method", r.Method, "path", r.URL.Path, "target", target.String(), "error", err)
+			logger.Error("proxy error",
+				"method", r.Method,
+				"path", r.URL.Path,
+				"target", target.String(),
+				"error", err,
+			)
 			filters.Write(w, r, http.StatusBadGateway, "upstream service unavailable")
 		},
 	}

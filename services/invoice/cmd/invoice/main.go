@@ -26,7 +26,9 @@ func main() {
 		os.Exit(1)
 	}
 
-	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.SlogLevel()}))
+	logOpts := &slog.HandlerOptions{Level: cfg.SlogLevel()}
+	logHandler := slog.NewTextHandler(os.Stdout, logOpts)
+	logger := slog.New(logHandler)
 	addr := ":" + strconv.Itoa(cfg.Port)
 
 	srv := &http.Server{
@@ -44,7 +46,8 @@ func main() {
 	go func() {
 		logger.Info("listening", "service", cfg.AppName, "addr", addr)
 		if cfg.DocsEnabled {
-			logger.Info("api docs available", "url", "http://localhost"+addr+"/docs")
+			docsURL := "http://localhost" + addr + "/docs"
+			logger.Info("api docs available", "url", docsURL)
 		}
 		errCh <- srv.ListenAndServe()
 	}()

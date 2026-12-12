@@ -47,7 +47,8 @@ func (c *Client) GetInvoice(ctx context.Context, id string) (Invoice, error) {
 	decodeErr := json.NewDecoder(resp.Body).Decode(&envelope)
 	if resp.StatusCode != http.StatusOK {
 		// The envelope message is best effort: a decode failure keeps only the status.
-		return Invoice{}, fmt.Errorf("invoiceapi: get invoice %s: status %d: %s", id, resp.StatusCode, envelope.Message)
+		return Invoice{}, fmt.Errorf("invoiceapi: get invoice %s: status %d: %s",
+			id, resp.StatusCode, envelope.Message)
 	}
 	if decodeErr != nil {
 		return Invoice{}, fmt.Errorf("invoiceapi: decode invoice %s: %w", id, decodeErr)
