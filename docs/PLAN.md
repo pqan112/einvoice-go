@@ -4,12 +4,15 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** (chưa bắt đầu — 11, 12 chờ commit)
+- **Commit đang làm:** (chưa bắt đầu — 11, 12, 12a chờ commit)
 - **Commit tiếp theo:** 13 — setup error handler and handler logging.
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 12a: cấu trúc theo vai trò như NestJS: `libs/{middlewares,dto,config}`, mỗi service `internal/{config,app/app.go,app/modules/<x>}`; `app.New` ráp health, docs, modules và middleware, `main.go` chỉ chạy server. Bỏ `libs/httpx`. Tag: einvoice-go, decision.
+- [pitfall] Commit 12a: mỗi thư mục Go là một package, tách thư mục buộc đổi package + import; `golangci-lint fmt` sửa gofumpt. Tag: einvoice-go, pitfall.
 
 - [decision] Commit 12: envelope `Response[T]` + `WriteJSON` ở `libs/httpx`; chưa có endpoint dùng (commit 20 dùng đầu tiên); bỏ `duration` (RequestLog đã log); health giữ dạng terminus, proxy không bọc lần hai. Tag: einvoice-go, decision.
 - [pitfall] Commit 12: header phải set trước `WriteHeader`; `omitempty` bỏ giá trị zero của kiểu cơ bản trong `Data T`. Tag: einvoice-go, pitfall.
@@ -65,6 +68,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 10 | xong | [commit-10](lessons/commit-10-bff-docs-aggregate.md), [go/04](go/04-web-layer.md) |
 | 11 | xong, chờ commit | [commit-11](lessons/commit-11-http-middleware.md), [go/04](go/04-web-layer.md) |
 | 12 | xong, chờ commit | [commit-12](lessons/commit-12-response-envelope.md), [go/04](go/04-web-layer.md) |
+| 12a | xong, chờ commit | [commit-12a](lessons/commit-12a-folder-structure.md), [go/04](go/04-web-layer.md) |
 | 13 | chưa làm |  |
 | 14 | chưa làm |  |
 | 15 | chưa làm |  |

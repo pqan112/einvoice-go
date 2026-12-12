@@ -2,9 +2,10 @@
 package health
 
 import (
-	"encoding/json"
 	"net/http"
 	"runtime"
+
+	"github.com/pqan/einvoice/libs/dto"
 )
 
 // Register adds GET /health/liveness, /health/readiness and /health/startup to mux.
@@ -54,13 +55,7 @@ func writeHealth(w http.ResponseWriter, res healthResponse) {
 	if res.Status != "ok" {
 		code = http.StatusServiceUnavailable
 	}
-	writeJSON(w, code, res)
-}
-
-func writeJSON(w http.ResponseWriter, code int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(body)
+	dto.Write(w, code, res)
 }
 
 // livenessHandler: is the process alive and not leaking memory?
@@ -83,5 +78,5 @@ func readinessHandler(w http.ResponseWriter, _ *http.Request) {
 
 // startupHandler: has the service finished booting?
 func startupHandler(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	dto.Write(w, http.StatusOK, map[string]string{"status": "ok"})
 }

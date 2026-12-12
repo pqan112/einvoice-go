@@ -1,5 +1,5 @@
-// Package httpx holds HTTP middleware shared by all services.
-package httpx
+// Package middlewares holds HTTP middleware shared by all services.
+package middlewares
 
 import (
 	"context"

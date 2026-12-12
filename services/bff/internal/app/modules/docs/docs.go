@@ -1,5 +1,5 @@
-// Package apidocs embeds the OpenAPI spec of this service.
-package apidocs
+// Package docs embeds the OpenAPI spec of this service.
+package docs
 
 import _ "embed"
 

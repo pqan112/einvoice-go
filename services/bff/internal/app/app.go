@@ -1,0 +1,42 @@
+// Package app wires the bff service: modules first, then the shared middleware (like NestJS app.module.ts).
+package app
+
+import (
+	"log/slog"
+	"net/http"
+
+	"github.com/pqan/einvoice/libs/health"
+	"github.com/pqan/einvoice/libs/middlewares"
+	"github.com/pqan/einvoice/libs/openapi"
+	"github.com/pqan/einvoice/services/bff/internal/app/modules/docs"
+	"github.com/pqan/einvoice/services/bff/internal/app/modules/invoice"
+	"github.com/pqan/einvoice/services/bff/internal/config"
+)
+
+// APIPrefix is the public prefix; bff strips it before forwarding.
+const APIPrefix = "/api"
+
+// New returns the handler of the whole service.
+func New(cfg config.Config, logger *slog.Logger) http.Handler {
+	invoiceProxy := invoice.New(cfg.InvoiceURL, logger)
+
+	mux := http.NewServeMux()
+	health.Register(mux)
+	if cfg.DocsEnabled {
+		// The browser only reaches bff (in Docker invoice is private, and a call to another port needs CORS),
+		// so bff forwards the invoice spec: /api/docs/invoice/openapi.yaml reaches invoice as /openapi.yaml.
+		invoiceDocs := APIPrefix + "/docs/invoice"
+		openapi.Register(mux, APIPrefix, "eInvoice bff API", docs.Spec,
+			openapi.Link{Name: "eInvoice invoice API", URL: invoiceDocs + "/openapi.yaml"})
+		mux.Handle("GET "+invoiceDocs+"/openapi.yaml", http.StripPrefix(invoiceDocs, invoiceProxy))
+	}
+
+	// /api/invoices and /api/invoices/... reach invoice as /invoices and /invoices/...
+	mux.Handle(APIPrefix+"/invoices", http.StripPrefix(APIPrefix, invoiceProxy))
+	mux.Handle(APIPrefix+"/invoices/", http.StripPrefix(APIPrefix, invoiceProxy))
+
+	// Wrap from the inside out: mux first, then RequestLog, then ProcessID.
+	// ProcessID ends up outermost, so it runs first and the log line already sees the ID.
+	handler := middlewares.RequestLog(logger)(mux)
+	return middlewares.ProcessID(handler)
+}

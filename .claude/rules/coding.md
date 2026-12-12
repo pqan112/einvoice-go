@@ -31,7 +31,7 @@ paths:
 
 ```text
 go.mod          one module for the whole repo
-libs/           shared code (config, httpx, logx, problem, httpclient, ...)
+libs/           shared code (config, middlewares, dto, logx, problem, httpclient, ...)
 proto/          .proto contracts for gRPC (buf)
 services/       bff, invoice, product, user-access, authorizer, pdf-generator, media, mail
                 each: cmd/<name>/main.go (wiring only) + internal/<feature>/

@@ -291,7 +291,7 @@ Chưa xem trong trình duyệt (cần internet cho CDN): hãy mở `http://local
 ### So với NestJS
 
 - Commit tương ứng `f57f2d4` chỉ sửa guard `isDev` bị ngược trong `apps/bff/src/bootstrap/setup-swagger.ts` và thêm log "Document is running on". Go đã tránh lỗi đó từ commit 09 nhờ `DOCS_ENABLED`.
-- NestJS: bff có controller riêng nên một `SwaggerModule` document là đủ (xem `libs/configuration/src/lib/swagger.config.ts`, `setupSwagger(app, title)` ở `<prefix>/docs`). Go: route invoice nằm ở service invoice, nên bff phải hiển thị thêm spec của invoice. Đây là phần riêng của Go.
+- NestJS: bff có controller riêng nên một `SwaggerModule` document là đủ (xem `libs/config/src/lib/swagger.config.ts`, `setupSwagger(app, title)` ở `<prefix>/docs`). Go: route invoice nằm ở service invoice, nên bff phải hiển thị thêm spec của invoice. Đây là phần riêng của Go.
 
 ## Commit 11: middleware (process ID + request log)
 
@@ -467,6 +467,36 @@ httpx.WriteJSON(w, r, http.StatusOK, invoice) // handler gọi một dòng
 - **So với NestJS** (`libs/interface/src/lib/response.dto.ts`): NestJS gắn interceptor chạy tự động quanh controller; Go không có, nên handler gọi `WriteJSON` tường minh. Ít "phép màu" hơn, nhưng handler phải nhớ gọi.
 - Thứ tự ghi response: set header → `WriteHeader` → ghi body. Header set sau `WriteHeader` bị bỏ qua.
 - `omitempty` với `Data T`: giá trị zero của kiểu cơ bản (0, "", false) bị bỏ khỏi JSON; struct thì luôn xuất hiện.
+
+## Commit 12a: cấu trúc thư mục
+
+### Thuật ngữ mới
+
+- **Package theo thư mục:** mỗi thư mục Go là đúng một package; muốn tách code thành nhóm thì phải tạo thư mục (và package) mới.
+- **Composition root:** nơi duy nhất ráp các phần lại với nhau. Ở đây là `app.New`, giống `app.module.ts` của NestJS.
+
+### Làm gì
+
+```text
+libs/middlewares/   processid.go, requestlog.go   (NestJS: libs/middlewares)
+libs/dto/           response.go                    (NestJS: libs/interfaces/gateway/response.dto.ts)
+libs/config/        config.go                      (NestJS: libs/configuration)
+services/<svc>/internal/config/             (NestJS: src/configuration)
+services/<svc>/internal/app/app.go                 (NestJS: src/app/app.module.ts)
+services/<svc>/internal/app/modules/docs|invoice/  (NestJS: src/app/modules/<x>)
+```
+
+`main.go` chỉ nạp config, tạo logger, gọi `app.New(cfg, logger)` lấy `http.Handler`, rồi chạy server. Thứ tự middleware vẫn là `ProcessID` ngoài cùng, `RequestLog` trong.
+
+### Lựa chọn đã bỏ
+
+- Giữ `libs/httpx` làm một package: sẽ phình khi commit 13 thêm error handler.
+- Đặt `internal/modules` ngang `internal/app`: NestJS để modules trong `app/`, đi theo để đối chiếu dễ.
+
+### Cần nhớ
+
+- Đổi tên package kéo theo sửa import ở mọi nơi gọi; `make check` bắt sót.
+- Vai trò mới (filters, interceptors) tạo thư mục khi có code thật.
 
 ## Luồng chạy của một request (vòng đời)
 

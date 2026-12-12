@@ -1,4 +1,4 @@
-package httpx
+package middlewares
 
 import (
 	"log/slog"

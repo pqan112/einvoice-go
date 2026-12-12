@@ -1,5 +1,5 @@
-// Package proxy builds the reverse proxy that forwards bff requests to an internal service.
-package proxy
+// Package invoice builds the reverse proxy that forwards bff requests to an internal service.
+package invoice
 
 import (
 	"log/slog"
@@ -7,7 +7,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 
-	"github.com/pqan/einvoice/libs/httpx"
+	"github.com/pqan/einvoice/libs/middlewares"
 )
 
 // New returns a reverse proxy to target.
@@ -19,11 +19,11 @@ func New(target *url.URL, logger *slog.Logger) *httputil.ReverseProxy {
 			pr.SetURL(target)
 			pr.SetXForwarded()
 			// Invoice reuses this ID, so one ID follows the call; it also overwrites a client-sent value.
-			pr.Out.Header.Set(httpx.ProcessIDHeader, httpx.ProcessIDFrom(pr.In.Context()))
+			pr.Out.Header.Set(middlewares.ProcessIDHeader, middlewares.ProcessIDFrom(pr.In.Context()))
 		},
 		// bff already set X-Process-Id on its own response; drop invoice's copy so the header appears once.
 		ModifyResponse: func(resp *http.Response) error {
-			resp.Header.Del(httpx.ProcessIDHeader)
+			resp.Header.Del(middlewares.ProcessIDHeader)
 			return nil
 		},
 		// The default handler logs with the log package; use slog and answer 502.

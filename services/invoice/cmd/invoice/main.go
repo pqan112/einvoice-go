@@ -11,10 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/pqan/einvoice/libs/health"
-	"github.com/pqan/einvoice/libs/httpx"
-	"github.com/pqan/einvoice/libs/openapi"
-	"github.com/pqan/einvoice/services/invoice/internal/apidocs"
+	"github.com/pqan/einvoice/services/invoice/internal/app"
 	"github.com/pqan/einvoice/services/invoice/internal/config"
 )
 
@@ -32,21 +29,9 @@ func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.SlogLevel()}))
 	addr := ":" + strconv.Itoa(cfg.Port)
 
-	mux := http.NewServeMux()
-	health.Register(mux)
-	if cfg.DocsEnabled {
-		openapi.Register(mux, "", "eInvoice invoice API", apidocs.Spec)
-	}
-
-	// Wrap from the inside out: mux first, then RequestLog, then ProcessID.
-	// ProcessID ends up outermost, so it runs first and the log line already sees the ID.
-	logMiddleware := httpx.RequestLog(logger)
-	handler := logMiddleware(mux)
-	handler = httpx.ProcessID(handler)
-
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           handler,
+		Handler:           app.New(cfg, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

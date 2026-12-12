@@ -11,20 +11,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/pqan/einvoice/libs/health"
-	"github.com/pqan/einvoice/libs/httpx"
-	"github.com/pqan/einvoice/libs/openapi"
-	"github.com/pqan/einvoice/services/bff/internal/apidocs"
+	"github.com/pqan/einvoice/services/bff/internal/app"
 	"github.com/pqan/einvoice/services/bff/internal/config"
-	"github.com/pqan/einvoice/services/bff/internal/proxy"
 )
 
-const (
-	// envFile is relative to the working directory (the repo root for go run).
-	envFile = "services/bff/.env"
-	// apiPrefix is the public prefix; bff strips it before forwarding.
-	apiPrefix = "/api"
-)
+// envFile is relative to the working directory (the repo root for go run).
+const envFile = "services/bff/.env"
 
 func main() {
 	cfg, err := config.Load(envFile)
@@ -37,32 +29,9 @@ func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.SlogLevel()}))
 	addr := ":" + strconv.Itoa(cfg.Port)
 
-	invoiceProxy := proxy.New(cfg.InvoiceURL, logger)
-
-	mux := http.NewServeMux()
-	health.Register(mux)
-	if cfg.DocsEnabled {
-		// The browser only reaches bff (in Docker invoice is private, and a call to another port needs CORS),
-		// so bff forwards the invoice spec: /api/docs/invoice/openapi.yaml reaches invoice as /openapi.yaml.
-		invoiceDocs := apiPrefix + "/docs/invoice"
-		openapi.Register(mux, apiPrefix, "eInvoice bff API", apidocs.Spec,
-			openapi.Link{Name: "eInvoice invoice API", URL: invoiceDocs + "/openapi.yaml"})
-		mux.Handle("GET "+invoiceDocs+"/openapi.yaml", http.StripPrefix(invoiceDocs, invoiceProxy))
-	}
-
-	// /api/invoices and /api/invoices/... reach invoice as /invoices and /invoices/...
-	mux.Handle(apiPrefix+"/invoices", http.StripPrefix(apiPrefix, invoiceProxy))
-	mux.Handle(apiPrefix+"/invoices/", http.StripPrefix(apiPrefix, invoiceProxy))
-
-	// Wrap from the inside out: mux first, then RequestLog, then ProcessID.
-	// ProcessID ends up outermost, so it runs first and the log line already sees the ID.
-	logMiddleware := httpx.RequestLog(logger)
-	handler := logMiddleware(mux)
-	handler = httpx.ProcessID(handler)
-
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           handler,
+		Handler:           app.New(cfg, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -75,7 +44,7 @@ func main() {
 	go func() {
 		logger.Info("listening", "service", cfg.AppName, "addr", addr, "invoice_url", cfg.InvoiceURL.String())
 		if cfg.DocsEnabled {
-			logger.Info("api docs available", "url", "http://localhost"+addr+apiPrefix+"/docs")
+			logger.Info("api docs available", "url", "http://localhost"+addr+app.APIPrefix+"/docs")
 		}
 		errCh <- srv.ListenAndServe()
 	}()
