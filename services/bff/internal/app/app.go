@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/pqan/einvoice/libs/filters"
 	"github.com/pqan/einvoice/libs/health"
 	"github.com/pqan/einvoice/libs/httpclient"
@@ -43,10 +45,19 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	mux.Handle(APIPrefix+"/invoices", http.StripPrefix(APIPrefix, invoiceProxy))
 	mux.Handle(APIPrefix+"/invoices/", http.StripPrefix(APIPrefix, invoiceProxy))
 
-	// Wrap from the inside out: mux, Recover, RequestLog, ProcessID.
+	// Gin sits in front of the mux: it has no routes yet, so NoRoute hands every request to the mux.
+	// Later commits move routes and middleware from the mux to Gin one by one.
+	engine := gin.New()
+	engine.NoRoute(func(c *gin.Context) {
+		// Gin presets the status to 404 for NoRoute; reset it so a mux handler that never calls WriteHeader still replies 200.
+		c.Status(http.StatusOK)
+		mux.ServeHTTP(c.Writer, c.Request)
+	})
+
+	// Wrap from the inside out: engine, Recover, RequestLog, ProcessID.
 	// ProcessID ends up outermost, so it runs first and the log line already sees the ID.
 	// Recover sits inside RequestLog, so a panic becomes a 500 that is still logged.
-	handler := filters.Recover(logger)(mux)
+	handler := filters.Recover(logger)(engine)
 	handler = middlewares.RequestLog(logger)(handler)
 	return middlewares.ProcessID(handler)
 }

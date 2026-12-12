@@ -732,3 +732,55 @@ id := middlewares.ProcessIDFrom(r.Context())
 1. Context bất biến: `WithValue` trả context mới, phải gán lại vào request bằng `WithContext`.
 2. Giá trị trong context chỉ cho dữ liệu theo request (process ID), không dùng để truyền tham số nghiệp vụ.
 3. Thiếu giá trị thì `XFrom` trả zero value (`""`), không panic.
+
+## Commit 18b: Gin engine bọc ServeMux
+
+### Thuật ngữ (đọc trước)
+
+- **`*gin.Engine`**: bộ định tuyến của Gin. Nó cài `ServeHTTP(w, r)` nên là một `http.Handler`, đưa được vào `http.Server` hay bọc bằng middleware `net/http` như mọi handler khác.
+- **`NoRoute`**: handler Gin gọi khi không route nào của Gin khớp. Lúc này Gin chưa có route nào, nên mọi request rơi vào đây.
+- **`gin.WrapH`**: biến một `http.Handler` thành `gin.HandlerFunc`. Commit này không dùng nó (xem Pitfall), nhưng nó là cách chuẩn để cắm handler `net/http` vào Gin.
+- **Strangler**: dựng khung mới bọc cái cũ rồi chuyển từng mảnh, mỗi bước vẫn chạy được.
+
+### Làm gì
+
+`app.New` của bff và invoice tạo engine, đưa mux cũ vào `NoRoute`, rồi middleware cũ bọc engine thay cho mux:
+
+```go
+engine := gin.New()
+engine.NoRoute(func(c *gin.Context) {
+	// Gin presets the status to 404 for NoRoute; reset it so a mux handler that never calls WriteHeader still replies 200.
+	c.Status(http.StatusOK)
+	mux.ServeHTTP(c.Writer, c.Request)
+})
+handler := filters.Recover(logger)(engine)
+```
+
+`main.go` không đổi vì `app.New` vẫn trả `http.Handler`. Dependency mới: `github.com/gin-gonic/gin v1.12.0` (Go 1.26+); các dependency gián tiếp là bytedance/sonic (JSON nhanh), quic-go, ugorji, goccy, protobuf, mongo-driver/v2... do Gin kéo theo (mongo-driver/v2 và protobuf nằm trong cây dependency của Gin, không phải code mình dùng).
+
+### Pitfall (gặp thật lúc chạy)
+
+Bản đầu dùng `engine.NoRoute(gin.WrapH(mux))`. Kết quả: `/api/docs` và `/api/docs/invoice/openapi.yaml` trả **body đúng nhưng status 404**. Nguyên nhân: Gin đặt sẵn status 404 trước khi gọi `NoRoute`; handler nào chỉ `Write` mà không gọi `WriteHeader` (trang docs, file yaml) sẽ mang status 404 đó. Handler có `WriteHeader(200)` rõ ràng (JSON) thì không sao, nên health và `/api/invoices/42` vẫn 200 và lỗi chỉ lộ ra ở docs. Cách sửa: `c.Status(http.StatusOK)` trước khi gọi mux; mux nào gọi `WriteHeader` sau đó vẫn ghi đè được. `WrapH` sẽ không dùng cho mux trong commit này vì lý do đó; các commit sau không cần mux nữa.
+
+### Output thật (invoice 18081, bff 18080, mã HTTP)
+
+```text
+/api/invoices/42 200   /health/liveness 200   /health/readiness 200
+/api/docs 200          /api/docs/invoice/openapi.yaml 200   (invoice) /docs 200
+/nope 404              /api/invoices 404 (invoice chưa có route list)
+X-Process-Id: một header duy nhất, cùng process_id ở log bff và invoice
+```
+
+Log khởi động có thêm dòng `[GIN-debug] [WARNING] Running in "debug" mode`: Gin đang ở debug mode. Chỉnh theo `LOG_LEVEL` ở commit 18g.
+
+### Lựa chọn đã bỏ
+
+- **`gin.WrapH(mux)` thẳng**: gặp pitfall ở trên.
+- **Đổi hết sang Gin trong một commit**: khó thấy từng phần framework đổi gì (lý do tách 18b–18g).
+- **`gin.Default()`**: thêm Logger và Recovery của Gin, trùng `RequestLog`/`Recover` của repo; xem plan 18g.
+
+### Cần nhớ
+
+1. `*gin.Engine` là `http.Handler`, nên Gin và `net/http` sống chung được.
+2. Trong `NoRoute`, status mặc định là 404, không phải 200.
+3. Chạy thật mới thấy lỗi này: build, vet và lint đều xanh.

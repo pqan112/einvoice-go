@@ -20,7 +20,7 @@ Học Gin trước khi chuyển repo (18b–18g): cách tạo project, thư vi�
 
 ## Pitfall
 
-- Code mẫu trong guide chưa được biên dịch và chạy thử trong commit này (chưa có project mẫu); kiểm khi làm 18b.
+- Code mẫu trong guide chưa được chạy thử trong commit này; đã kiểm ở commit 18b.
 
 ## Test (skip until commit 53)
 

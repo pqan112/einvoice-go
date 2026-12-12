@@ -26,7 +26,7 @@ go mod init example.com/hello-gin
 go get github.com/gin-gonic/gin@v1.12.0
 ```
 
-`go mod init` tạo `go.mod`; `go get` tải Gin và ghi vào `go.mod` + `go.sum`.
+`go mod init` tạo `go.mod`; `go get` tải Gin và ghi vào `go.mod` + `go.sum`. Sau khi `main.go` đã import Gin, chạy `go mod tidy` để Gin chuyển từ `// indirect` thành dependency trực tiếp.
 
 ## 3. Server nhỏ nhất
 

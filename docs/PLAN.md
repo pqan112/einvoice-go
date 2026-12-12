@@ -4,12 +4,16 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 18a (xong, chờ commit).
-- **Commit tiếp theo:** 18b (Gin engine bọc ServeMux). Gin tách 18a–18g; commit 20 viết layered ngay (20a gộp vào 20).
+- **Commit đang làm:** 18b (xong, chờ commit; 18a cũng chờ commit).
+- **Commit tiếp theo:** 18c (health + docs sang Gin). Gin tách 18a–18g; commit 20 viết layered ngay (20a gộp vào 20).
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 18b: Gin v1.12.0 bọc ServeMux cũ qua `NoRoute` (strangler), middleware cũ bọc engine, `main.go` không đổi; dùng `c.Status(200)` + `mux.ServeHTTP`, không dùng `gin.WrapH(mux)`. Tag: einvoice-go, decision.
+- [pitfall] Commit 18b: Gin đặt sẵn status 404 trước `NoRoute`, handler chỉ `Write` không `WriteHeader` sẽ trả body đúng nhưng status 404; build/vet/lint không bắt được. Tag: einvoice-go, pitfall.
+- [decision] Cấu trúc module kiểu NestJS (`handler/service/repository/dto/<feature>.go`) ngay từ commit 20, bỏ 20a; Gin tách 18a–18g. Tag: einvoice-go, decision.
 
 - [decision] Commit 18: thay decorator NestJS bằng cặp helper `WithProcessID`/`ProcessIDFrom` trong `libs/middlewares`; không viết helper `RequestParam` vì `r.PathValue` đủ và Gin (18a) đổi cách đọc param. Tag: einvoice-go, decision.
 
@@ -90,7 +94,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 17 | xong | [commit-17](lessons/commit-17-process-id-propagation.md), [go/05](go/05-http-client.md) |
 | 18 | xong | [commit-18](lessons/commit-18-context-helpers.md), [go/04](go/04-web-layer.md) |
 | 18a | xong, chờ commit | [commit-18a](lessons/commit-18a-gin-from-scratch-guide.md), [setup/gin](setup/gin-from-scratch.md) |
-| 18b | chưa làm | Gin engine bọc ServeMux |
+| 18b | xong, chờ commit | [commit-18b](lessons/commit-18b-gin-engine.md), [go/04](go/04-web-layer.md) |
 | 18c | chưa làm | health + docs sang Gin |
 | 18d | chưa làm | route invoice sang Gin, bỏ mux |
 | 18e | chưa làm | ProcessID middleware |
@@ -163,6 +167,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - 2026-12-10 — **Commit 10:** `libs/openapi.Register` nhận thêm `Link`; trang `/api/docs` của bff có dropdown bff | invoice (spec invoice proxy qua `/api/docs/invoice/openapi.yaml`); log URL docs lúc khởi động ở bff và invoice.
 
 - 2026-12-10 — **Commit 11:** `libs/httpx` (`ProcessID` + `RequestLog`) trong cả invoice và bff; process ID UUIDv7 đi suốt bff → invoice qua header `X-Process-Id` (bff proxy gắn ID, xóa header trùng ở response); một dòng log mỗi request. Không thêm dependency.
+- 2026-12-12 — **Commit 18b:** `gin.New()` bọc mux cũ qua `NoRoute` ở bff và invoice (gin v1.12.0); gặp pitfall NoRoute đặt sẵn status 404. Docs go/04 + lesson 18b.
 - 2026-12-12 — **Commit 18a:** docs hướng dẫn Gin từ đầu (`docs/setup/gin-from-scratch.md`), trả lời `internal/` ở go/02; tách Gin thành 18a–18g, bỏ 20a (layered ngay ở 20).
 - 2026-12-12 — **Commit 18:** thêm `WithProcessID` cạnh `ProcessIDFrom` (context helper có kiểu, thay decorator NestJS). Docs go/04 + lesson 18.
 - 2026-12-12 — **Commit 17:** `processIDTransport` trong `libs/httpclient` gắn `X-Process-Id` từ context vào mọi call đi ra, nên typed client giữ cùng process ID bff → invoice. Docs go/05 + lesson 17.
