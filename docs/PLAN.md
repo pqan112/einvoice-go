@@ -4,12 +4,16 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** (chưa bắt đầu — 11, 12, 12a chờ commit)
-- **Commit tiếp theo:** 13 — setup error handler and handler logging.
+- **Commit đang làm:** 13 xong, chờ commit.
+- **Commit tiếp theo:** 14.
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 13: lỗi trả body kiểu NestJS `{message,statusCode,processId}` (dùng `dto.Response`), không RFC 9457; sentinel `libs/apperr` (404/409/400) + `libs/filters` (`Write`, `WriteError`, `Recover`); `Recover` nằm trong `RequestLog`, ném lại `http.ErrAbortHandler`; 5xx không lộ nguyên nhân; `RequestLog` chọn mức log theo status. Tag: einvoice-go, decision.
+- [decision] Gỡ Jev/laya khỏi dự án (hook timeout vì model nạp lại ~15s > 10–12s). Tag: einvoice-go, decision.
+- [pitfall] Commit 13: `ReverseProxy` dùng panic `http.ErrAbortHandler` có chủ ý, recover phải ném lại; `libs/dto` import `libs/middlewares` nên recover/writer phải ở `libs/filters` để tránh vòng import. Tag: einvoice-go, pitfall.
 
 - [decision] Commit 12a: cấu trúc theo vai trò như NestJS: `libs/{middlewares,dto,config}`, mỗi service `internal/{config,app/app.go,app/modules/<x>}`; `app.New` ráp health, docs, modules và middleware, `main.go` chỉ chạy server. Bỏ `libs/httpx`. Tag: einvoice-go, decision.
 - [pitfall] Commit 12a: mỗi thư mục Go là một package, tách thư mục buộc đổi package + import; `golangci-lint fmt` sửa gofumpt. Tag: einvoice-go, pitfall.
@@ -66,10 +70,10 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 08 | xong | [commit-08](lessons/commit-08-bff-shared-config.md), [go/03](go/03-configuration.md), [go/04](go/04-web-layer.md), [go/02](go/02-go-modules-and-layout.md) |
 | 09 | xong | [commit-09](lessons/commit-09-openapi-docs.md), [go/04](go/04-web-layer.md) |
 | 10 | xong | [commit-10](lessons/commit-10-bff-docs-aggregate.md), [go/04](go/04-web-layer.md) |
-| 11 | xong, chờ commit | [commit-11](lessons/commit-11-http-middleware.md), [go/04](go/04-web-layer.md) |
-| 12 | xong, chờ commit | [commit-12](lessons/commit-12-response-envelope.md), [go/04](go/04-web-layer.md) |
-| 12a | xong, chờ commit | [commit-12a](lessons/commit-12a-folder-structure.md), [go/04](go/04-web-layer.md) |
-| 13 | chưa làm |  |
+| 11 | xong | [commit-11](lessons/commit-11-http-middleware.md), [go/04](go/04-web-layer.md) |
+| 12 | xong | [commit-12](lessons/commit-12-response-envelope.md), [go/04](go/04-web-layer.md) |
+| 12a | xong | [commit-12a](lessons/commit-12a-folder-structure.md), [go/04](go/04-web-layer.md) |
+| 13 | xong, chờ commit | [commit-13](lessons/commit-13-error-handler.md), [go/04](go/04-web-layer.md) |
 | 14 | chưa làm |  |
 | 15 | chưa làm |  |
 | 16 | chưa làm |  |

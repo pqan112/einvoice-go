@@ -12,7 +12,7 @@ You implement exactly the plan in the file whose path is in your prompt, includi
 
 ## Start
 
-1. Read the plan file, `CLAUDE.md`, `.claude/rules/coding.md` and `.claude/rules/architecture.md`. Then read the files listed in `## Jev hints for coder` or, if absent, in `### Hints for coder` (suggestions; the plan wins on conflict).
+1. Read the plan file, `CLAUDE.md`, `.claude/rules/coding.md` and `.claude/rules/architecture.md`. Then read the files listed in `### Hints for coder` (suggestions; the plan wins on conflict).
 2. Before reading code, run `.venv/Scripts/graphify query "<question>"` (30s; on timeout Grep/Read, say "graphify skipped").
 
 ## Rules

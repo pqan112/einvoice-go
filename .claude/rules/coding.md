@@ -15,7 +15,7 @@ paths:
 - Dependency injection by constructor (`NewService(repo Repo, log *slog.Logger) *Service`). Wire everything in `main.go`. No globals, no `init()` for wiring.
 - Config: one typed struct per service loaded from env, validated at startup (fail fast). No `os.Getenv` scattered in code.
 - Validate input at the edge (decode → validate struct tags → call service).
-- Errors: return `error`, never panic for expected failures. Wrap with `fmt.Errorf("create invoice: %w", err)`. Domain errors are sentinel values or typed errors checked with `errors.Is/As`. One error middleware/helper maps them to RFC 9457 `application/problem+json`.
+- Errors: return `error`, never panic for expected failures. Wrap with `fmt.Errorf("create invoice: %w", err)`. Domain errors are sentinel values or typed errors checked with `errors.Is/As`. One error middleware/helper maps them to the NestJS-style envelope `{message, statusCode, processId}` (`libs/filters`).
 - `context.Context` first parameter, named `ctx`. Respect cancellation and timeouts on every outbound call (HTTP, DB, Kafka, gRPC).
 - Logging with `log/slog` (structured key/values), logger injected. Never log secrets or full request bodies.
 - Goroutines: every goroutine has an owner and a way to stop (`errgroup`, context). No fire-and-forget.

@@ -34,7 +34,7 @@ Write this template to the plan file. Then return only: the file path, a summary
 ### Tests (none until commits 53–54: write "none")
 ### Done when (`full check green (`go build ./... && go vet ./... && golangci-lint run`) + what to observe)
 ### New dependencies (coordinates + why), or "none"
-### Hints for coder (skills, rules, docs and pitfalls the coder should read first; max 5 lines; used when Jev is down)
+### Hints for coder (skills, rules, docs and pitfalls the coder should read first; max 5 lines)
 ### Open questions for the user
 ### Sources (NestJS files, doc URLs) and what was skipped
 ```

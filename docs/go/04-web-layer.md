@@ -409,7 +409,7 @@ Go:      ProcessID(RequestLog(Recover(Auth(Permission(handler)))))   <- chỉ l�
 | Guard (auth, permission) | middleware xác thực / kiểm quyền, trả 401/403 rồi **không** gọi `next` | commit 31, 33 |
 | Interceptor (code trước và sau handler) | cũng là middleware: code trước `next.ServeHTTP`, code sau `next.ServeHTTP`. `RequestLog` đang làm đúng việc này (đo thời gian, log sau khi xong) | `libs/httpx/requestlog.go` |
 | Pipe (validate, ép kiểu) | không phải middleware: decode JSON + `validator` gọi **trong handler** | commit 20 |
-| Exception filter | middleware `recover` (bắt panic) + hàm đổi lỗi domain thành response (problem+json) | commit 13 |
+| Exception filter | middleware `Recover` (bắt panic) + `filters.WriteError` đổi lỗi domain thành response lỗi | `libs/filters` (commit 13) |
 
 Nên Go chỉ có **một** cơ chế (bọc handler), còn NestJS có 5 loại. Ưu điểm: không phép màu, đọc `main.go` là thấy hết thứ tự. Nhược điểm: bạn tự giữ kỷ luật về thứ tự, không có framework bắt hộ.
 
@@ -447,6 +447,45 @@ response <-  ProcessID  <-  RequestLog  <-  mux  <-  handler
 - `recover` phải ở **ngoài** những gì nó cần bắt panic. Dự kiến commit 13: `ProcessID -> RequestLog -> Recover -> mux`. Recover nằm trong `RequestLog` để panic được đổi thành 500 và vẫn được log; nếu đặt recover ngoài cùng thì panic bỏ qua dòng log. Thứ tự cuối cùng sẽ chốt ở commit 13.
 - Guard (auth) phải ở **trong** `ProcessID` và `RequestLog`, để request bị từ chối 401 vẫn có ID và có dòng log.
 - Khi sang Gin (commit 18a): `r.Use(a, b)` chạy theo thứ tự đăng ký, và chỉ áp cho route đăng ký **sau** lệnh `Use`. Cùng ý tưởng, cú pháp khác.
+
+### Q: Vì sao một hàm có 2-3 chữ `func`? Làm sao phân biệt param với receiver (`this`/`self`)? (câu hỏi của bạn trong buổi học)
+
+**Hàm trả về hàm.** `RequestLog` trong `libs/middlewares/requestlog.go` có 3 tầng `func`:
+
+```go
+// Tầng 1: hàm có tên, nhận config, TRẢ VỀ một middleware
+func RequestLog(logger *slog.Logger) func(http.Handler) http.Handler {
+    // Tầng 2: hàm ẩn danh nhận handler kế tiếp, TRẢ VỀ handler mới
+    return func(next http.Handler) http.Handler {
+        // Tầng 3: handler thật, chạy cho MỖI request
+        return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { ... })
+    }
+}
+```
+
+- `func(http.Handler) http.Handler` ở kiểu trả về là **kiểu dữ liệu** ("hàm nhận Handler, trả Handler"), không phải một hàm.
+- Go coi hàm là giá trị như `int`/`string`: gán được, truyền được, trả về được (**higher-order function**).
+- **Hàm ẩn danh** (anonymous function): `func(...) {...}` không có tên.
+- **Closure**: hàm trong "nhớ" biến của hàm ngoài. Tầng 3 dùng được `logger` (tầng 1) và `next` (tầng 2) dù hai tầng đó đã chạy xong.
+- Vì sao cần 3 tầng: chuẩn middleware là `func(http.Handler) http.Handler`, không có chỗ cho `logger`. Bọc thêm tầng ngoài để bơm `logger` vào bằng closure (**middleware factory**).
+
+| Tầng | Chạy khi nào | Số lần |
+| --- | --- | --- |
+| 1 `RequestLog(logger)` | khởi động, lúc gắn middleware | 1 |
+| 2 `func(next)` | lúc dựng chuỗi middleware | 1 |
+| 3 `func(w, r)` | mỗi request đến | N |
+
+`http.HandlerFunc(...)` ở tầng 3 là ép kiểu: biến hàm thường thành `http.Handler` (vì `HandlerFunc` có sẵn method `ServeHTTP`).
+
+**Param hay receiver?** Go không có `this`/`self`. Mọi thứ trong ngoặc **sau tên hàm** là param. Chỉ có **receiver** là ngoặc đứng **giữa `func` và tên hàm**:
+
+| Mẫu | Ý nghĩa |
+| --- | --- |
+| `func Tên(a T)` | `a` là param, hàm thường |
+| `func (a T) Tên()` | `a` là receiver (như `this`), hàm là method của `T` |
+| `func (a T) Tên(b U)` | `a` receiver, `b` param |
+
+Khi gọi: hàm thường `middlewares.RequestLog(logger)`; method `srv.Start(8080)` (receiver là thứ đứng trước dấu chấm, không nằm trong ngoặc). `logger` trong `RequestLog` là param vì tên hàm đứng ngay sau `func`.
 
 ## Commit 12: response envelope
 
@@ -515,7 +554,7 @@ Go không có dây chuyền đó. Chỉ có **một khái niệm: `http.Handler`
 | Handler / Controller | hàm `func(w, r)`, mỏng, gọi service | chưa (commit 20) |
 | Interceptor sau (`ZodSerializerInterceptor`, bọc response) | `httpx.WriteJSON` do handler gọi tường minh | **có** (commit 12), chưa ai gọi |
 | Interceptor đo thời gian | `RequestLog` (đã đo `duration`) | **có** |
-| Exception filter | middleware recover + helper map lỗi → problem+json | chưa (commit 13) |
+| Exception filter | middleware `filters.Recover` + `filters.WriteError` map lỗi → envelope lỗi | **có** (commit 13) |
 
 Khác biệt quan trọng: Guard và Interceptor của NestJS *biết route/handler nào sắp chạy* (đọc metadata `@Roles()`). Middleware Go bọc ngoài mux thì **chưa biết** route nào khớp; chỉ middleware gắn trực tiếp vào route mới biết.
 
@@ -558,10 +597,10 @@ Hai request không đi qua proxy:
 ### Luồng dự kiến sau này (để biết mình đang đi đâu)
 
 ```text
-ProcessID → RequestLog → Recover(13) → ServeMux
+ProcessID → RequestLog → Recover(13, đã có) → ServeMux
                                           └─ route: Auth/Guard(27,33) → handler
                                                       handler: decode+validate(20) → service → repo
-                                                      handler: httpx.WriteJSON(12)  hoặc  lỗi → problem+json(13)
+                                                      handler: dto.WriteJSON(12)  hoặc  lỗi → filters.WriteError(13)
 ```
 
 - `Recover` nằm trong `RequestLog` để panic vẫn thành 500 và vẫn có dòng log (chốt ở commit 13).
@@ -573,3 +612,89 @@ ProcessID → RequestLog → Recover(13) → ServeMux
 1. **Không có dây chuyền ngầm.** Muốn biết request đi qua những gì, đọc `Handler:` trong `main.go` từ ngoài vào trong, rồi các `mux.Handle`.
 2. **Ngoài cùng chạy trước khi vào, và chạy sau cùng khi ra** (như hành tây). `RequestLog` ghi log *sau* `next.ServeHTTP` nên thấy status cuối.
 3. **Không compiler nào kiểm thứ tự.** Đảo `ProcessID` và `RequestLog` thì code vẫn build, chỉ log thiếu `process_id`.
+
+## Commit 13: error handler + recover
+
+*(thêm ở commit 13)*
+
+### Thuật ngữ (đọc trước)
+
+- **Panic**: lỗi nghiêm trọng làm goroutine đang chạy dừng và "bung" ngược lên. `net/http` tự bắt panic của handler nhưng chỉ đóng kết nối và in log, client không nhận gì. Giống nhân viên ngã quỵ giữa ca: khách đứng đợi không ai trả lời.
+- **`recover()`**: hàm built-in chỉ có tác dụng bên trong `defer`; chặn panic và trả giá trị panic. Giống lưới an toàn dưới giàn xiếc.
+- **`defer`**: hoãn một lệnh tới lúc hàm kết thúc (kể cả khi panic).
+- **Sentinel error**: một biến `error` dựng sẵn bằng `errors.New`, dùng để so sánh (`errors.Is`). Giống con dấu có tên: "NOT FOUND".
+- **Error wrapping (`%w`)**: `fmt.Errorf("find invoice %s: %w", id, apperr.ErrNotFound)` thêm ngữ cảnh mà vẫn giữ lỗi gốc; `errors.Is` xuyên qua các lớp bọc.
+- **Import cycle**: package A import B và B import A. Go cấm, không build được.
+
+### Làm gì
+
+- `libs/apperr/apperr.go`: 3 lỗi domain `ErrNotFound` (404), `ErrConflict` (409), `ErrInvalid` (400). Không import `net/http`: service chỉ trả lỗi domain, không biết HTTP status.
+- `libs/filters/errors.go`: `Write(w, r, status, message)` ghi envelope lỗi `{message, statusCode, processId}` (dùng lại `dto.Response[any]`, không có `data`); `WriteError(w, r, logger, err)` đổi lỗi thành status bằng `errors.Is` rồi gọi `Write`.
+- `libs/filters/recover.go`: middleware `Recover(logger)` bắt panic, log Error kèm stack, trả 500.
+- `libs/middlewares/requestlog.go`: mức log theo status: 5xx Error, 4xx Warn, còn lại Info (`logger.Log(ctx, level, ...)`). Thời gian vẫn do `RequestLog` đo (`duration`).
+- Cả hai `app.go`: `ProcessID(RequestLog(Recover(mux)))`.
+- bff `modules/invoice/invoice.go`: `ErrorHandler` của proxy vẫn log "proxy error", rồi trả 502 qua `filters.Write` (người gọi đầu tiên).
+
+### Quy tắc "không lộ nội bộ"
+
+`message` chỉ là `err.Error()` với lỗi đã map (4xx). Lỗi lạ hoặc panic: client nhận `"internal server error"`, nguyên nhân thật chỉ nằm trong log (kèm `process_id`). Giống hàm `parse()` của NestJS.
+
+### Vì sao `libs/filters` mà không để trong `libs/middlewares`
+
+`libs/dto` import `libs/middlewares` (để lấy `ProcessIDFrom`). Nếu `Recover` nằm trong `middlewares` mà lại gọi hàm ghi lỗi ở `dto` thì thành vòng: `middlewares → dto → middlewares`. `libs/filters` import cả hai, không ai import `filters`, nên không vòng. Tên `filters` cũng khớp `libs/filters` của NestJS.
+
+### Thứ tự và `http.ErrAbortHandler`
+
+`Recover` nằm trong `RequestLog`: request bị panic vẫn có ID và đúng một dòng log status 500. `Recover` ném lại (re-panic) `http.ErrAbortHandler`, vì `ReverseProxy` dùng đúng giá trị này để huỷ một lần copy bị hỏng và `net/http` xử lý nó im lặng; nuốt nó sẽ giấu tín hiệu đó.
+
+Giới hạn đã biết: nếu handler đã ghi header rồi mới panic, header 500 bị bỏ qua (net/http log "superfluous WriteHeader"). Có comment `shortcut` trong code.
+
+### Output thật (invoice 18081, bff 18080)
+
+```text
+# invoice tắt
+$ curl -si localhost:18080/api/invoices
+HTTP/1.1 502 Bad Gateway
+Content-Type: application/json
+X-Process-Id: 01a26969-749e-7e35-8752-18bdca1c9879
+
+{"message":"upstream service unavailable","statusCode":502,"processId":"01a26969-749e-7e35-8752-18bdca1c9879"}
+
+# log bff
+level=ERROR msg="proxy error" method=GET path=/invoices target=http://localhost:18081 error="dial tcp ... actively refused it."
+level=ERROR msg="http request" process_id=01a26969-749e-... method=GET path=/api/invoices status=502 bytes=111 ...
+
+# route panic tạm (đã xoá): server vẫn sống
+$ curl -si localhost:18081/panic
+HTTP/1.1 500 Internal Server Error
+{"message":"internal server error","statusCode":500,"processId":"01a26969-7cde-7a9a-b963-e998e0b683c6"}
+level=ERROR msg=panic process_id=01a26969-7cde-... panic=boom stack="goroutine 11 [running]: ..."
+level=ERROR msg="http request" ... path=/panic status=500 ...
+level=WARN  msg="http request" ... path=/nope status=404 ...   # 404 của mux: plain text, log WARN
+```
+
+### So với NestJS
+
+- `libs/filters/src/lib/all-exceptions.filter.ts` (bắt mọi exception, đổi thành `ResponseDto`) tương ứng `filters.WriteError` + `filters.Recover`.
+- `libs/interceptors/src/lib/exception.interceptor.ts` (đo thời gian, log) tương ứng mức log theo status trong `RequestLog`.
+- NestJS throw `HttpException` ngay trong service; Go dùng sentinel `apperr` để service không phụ thuộc HTTP.
+- Shape lỗi giống shape thành công (`message`, `statusCode`, `processId`), chỉ không có `data`.
+
+### Lựa chọn đã bỏ
+
+- **RFC 9457 `application/problem+json`**: chuẩn hơn, nhưng client của dự án đã quen envelope NestJS; giữ một shape cho cả thành công và lỗi.
+- **Struct lỗi có trường `Status`**: nhét HTTP status vào domain.
+- **`Recover` ngoài cùng**: panic không có ID, không có dòng log request.
+- **Middleware đo thời gian riêng / `duration` trong body**: trùng với `RequestLog`.
+
+### Chưa làm
+
+- Body 404/405 của `ServeMux` vẫn là plain text; health giữ shape terminus; spec OpenAPI thêm schema lỗi ở commit 20.
+- Lỗi validation có danh sách field: commit 20.
+
+### Cần nhớ
+
+1. `recover()` chỉ hoạt động trong hàm được `defer`.
+2. Set header trước `WriteHeader`.
+3. Lỗi trả ra client = lỗi đã map; mọi thứ khác là 500 chung chung, chi tiết chỉ ở log.
+4. Không import `filters` hay `dto` từ `middlewares`.

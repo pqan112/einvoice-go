@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/pqan/einvoice/libs/filters"
 	"github.com/pqan/einvoice/libs/health"
 	"github.com/pqan/einvoice/libs/middlewares"
 	"github.com/pqan/einvoice/libs/openapi"
@@ -35,8 +36,10 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	mux.Handle(APIPrefix+"/invoices", http.StripPrefix(APIPrefix, invoiceProxy))
 	mux.Handle(APIPrefix+"/invoices/", http.StripPrefix(APIPrefix, invoiceProxy))
 
-	// Wrap from the inside out: mux first, then RequestLog, then ProcessID.
+	// Wrap from the inside out: mux, Recover, RequestLog, ProcessID.
 	// ProcessID ends up outermost, so it runs first and the log line already sees the ID.
-	handler := middlewares.RequestLog(logger)(mux)
+	// Recover sits inside RequestLog, so a panic becomes a 500 that is still logged.
+	handler := filters.Recover(logger)(mux)
+	handler = middlewares.RequestLog(logger)(handler)
 	return middlewares.ProcessID(handler)
 }

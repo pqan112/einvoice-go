@@ -43,7 +43,14 @@ func RequestLog(logger *slog.Logger) func(http.Handler) http.Handler {
 			start := time.Now()
 			rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 			next.ServeHTTP(rec, r)
-			logger.InfoContext(r.Context(), "http request",
+			level := slog.LevelInfo
+			switch {
+			case rec.status >= http.StatusInternalServerError:
+				level = slog.LevelError
+			case rec.status >= http.StatusBadRequest:
+				level = slog.LevelWarn
+			}
+			logger.Log(r.Context(), level, "http request",
 				"process_id", ProcessIDFrom(r.Context()),
 				"method", r.Method,
 				"path", r.URL.Path,

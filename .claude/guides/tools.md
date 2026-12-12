@@ -1,4 +1,4 @@
-# Tools: terminal, timeouts, graphify, Jev
+# Tools: terminal, timeouts, graphify
 
 ## Terminal
 
@@ -7,7 +7,7 @@
 
 ## Optional tools: never depend on them
 
-graphify, memorygraph and Jev (laya) speed work up; none is required. If one is missing, down or slow: say "<tool> skipped" in one line, use the fallback below, carry on. Never block a commit or ask me to fix the tool first.
+graphify and memorygraph speed work up; none is required. If one is missing, down or slow: say "<tool> skipped" in one line, use the fallback below, carry on. Never block a commit or ask me to fix the tool first.
 
 ## Timeouts and fallback
 
@@ -20,9 +20,6 @@ Race each call against its timeout; never `await` it bare.
 | `graphify query / path / explain` | 15s | Grep/Glob/Read directly. |
 | `graphify update .` | 30s | Skip; the pre-commit hook runs it. |
 | git hook graphify / memorygraph export | 30s each | Warn, never block the commit. |
-| Jev `route_context.py` (guides + skills per task) | 15s | Hook injects the plain guide index instead; pick guides yourself. |
-| Jev `coder_hints.py` (hints for coder) | ~12s | Exit 2: use the planner's `### Hints for coder`. |
-| Jev `guard_diff.py` (secret / risk check) | 15s | Fails open; run the `reviewer` agent for logic review. |
 
 ## graphify
 

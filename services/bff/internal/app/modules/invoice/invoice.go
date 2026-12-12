@@ -7,6 +7,7 @@ import (
 	"net/http/httputil"
 	"net/url"
 
+	"github.com/pqan/einvoice/libs/filters"
 	"github.com/pqan/einvoice/libs/middlewares"
 )
 
@@ -26,10 +27,10 @@ func New(target *url.URL, logger *slog.Logger) *httputil.ReverseProxy {
 			resp.Header.Del(middlewares.ProcessIDHeader)
 			return nil
 		},
-		// The default handler logs with the log package; use slog and answer 502.
+		// The default handler logs with the log package; use slog and answer 502 in the error envelope.
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			logger.Error("proxy error", "method", r.Method, "path", r.URL.Path, "target", target.String(), "error", err)
-			w.WriteHeader(http.StatusBadGateway)
+			filters.Write(w, r, http.StatusBadGateway, "upstream service unavailable")
 		},
 	}
 }
