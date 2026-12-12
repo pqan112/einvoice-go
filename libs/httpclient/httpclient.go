@@ -28,5 +28,7 @@ func New(cfg Config, logger *slog.Logger) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.DialContext = (&net.Dialer{Timeout: cfg.DialTimeout, KeepAlive: 30 * time.Second}).DialContext
 	transport.MaxIdleConnsPerHost = cfg.MaxIdleConnsPerHost
-	return &http.Client{Transport: &loggingTransport{next: transport, logger: logger}, Timeout: cfg.Timeout}
+	withProcessID := &processIDTransport{next: transport}
+	withLogging := &loggingTransport{next: withProcessID, logger: logger}
+	return &http.Client{Transport: withLogging, Timeout: cfg.Timeout}
 }

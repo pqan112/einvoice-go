@@ -96,6 +96,14 @@ level=WARN msg="outbound http call" ... path=/invoices/ status=404
 
 Proxy dùng chung `client.Transport` nên lời gọi qua proxy cũng được log; `process_id` lấy từ context request.
 
+### Commit 17: gắn `X-Process-Id` ở Transport
+
+- **Vấn đề:** `invoiceapi.GetInvoice` chỉ truyền `ctx`, không gắn header, nên invoice tự sinh process ID mới. Chỉ reverse proxy (`Rewrite`) đang truyền ID đúng.
+- **Giải pháp:** `libs/httpclient/processid.go`, `processIDTransport` đọc `middlewares.ProcessIDFrom(req.Context())` và `Header.Set` trên bản clone của request. `New` bọc: `loggingTransport` → `processIDTransport` → Transport thật.
+- **Vì sao ở Transport:** mọi client dùng `httpclient.New` (hiện tại và sau này) tự có header, không phải nhớ gắn ở từng hàm.
+- **Vì sao clone:** `RoundTripper` không được sửa request của caller (request có thể bị dùng lại hoặc retry).
+- **NestJS `a3f1de3`:** `TCPRequestDto {data, processId}` truyền `processId` tay mỗi lần gọi. Go dùng header HTTP + context nên không cần DTO bọc ngoài; envelope response đã dùng chung (`dto.Response`).
+
 ## Common mistakes
 
 - Trong RoundTripper: đọc/đóng `resp.Body` (làm hỏng caller), log query/header/body (lộ dữ liệu), sửa `req` tại chỗ (phải clone). Dùng `http.DefaultClient` (không timeout); đặt `Client.Timeout` rồi dùng chung cho reverse proxy (cắt stream); quên `resp.Body.Close()`; nối chuỗi path không escape.

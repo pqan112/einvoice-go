@@ -4,12 +4,15 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 16 (xong, chờ commit).
-- **Commit tiếp theo:** 17.
+- **Commit đang làm:** 17 (xong, chờ commit; 16 cũng chờ commit).
+- **Commit tiếp theo:** 18.
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 17: `X-Process-Id` được gắn ở `processIDTransport` trong `libs/httpclient` (clone request, đọc từ ctx), không ở từng typed client; không tạo DTO request/response kiểu NestJS vì header + context + `dto.Response` đã đủ. Tag: einvoice-go, decision.
+- [pitfall] Commit 17: `RoundTripper` không được sửa request của caller, phải `req.Clone` trước `Header.Set`; trước commit này `GET /api/invoices/{id}` qua typed client làm invoice sinh process ID mới. Tag: einvoice-go, pitfall.
 
 - [decision] Commit 15: `libs/httpclient` (`Config` timeout 5s / dial 2s / idle conns 20 + `New`) chỉ lo timeout và transport, không có registry base URL (`INVOICE_URL` vẫn ở config từng service như NestJS); transport clone từ `DefaultTransport`; reverse proxy dùng chung `client.Transport` nhưng không dùng `Client.Timeout` (cắt stream); `Config` là field có tên `HTTPClient` trong bff config. Tag: einvoice-go, decision.
 
@@ -82,7 +85,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 14 | xong | [commit-14](lessons/commit-14-typed-client.md), [go/05](go/05-http-client.md) |
 | 15 | xong | [commit-15](lessons/commit-15-httpclient.md), [go/05](go/05-http-client.md) |
 | 16 | xong, chờ commit | [commit-16](lessons/commit-16-log-http-calls.md), [go/05](go/05-http-client.md) |
-| 17 | chưa làm |  |
+| 17 | xong, chờ commit | [commit-17](lessons/commit-17-process-id-propagation.md), [go/05](go/05-http-client.md) |
 | 18 | chưa làm |  |
 | 18a | chưa làm | |
 | 19 | chưa làm |  |
@@ -152,6 +155,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - 2026-12-10 — **Commit 10:** `libs/openapi.Register` nhận thêm `Link`; trang `/api/docs` của bff có dropdown bff | invoice (spec invoice proxy qua `/api/docs/invoice/openapi.yaml`); log URL docs lúc khởi động ở bff và invoice.
 
 - 2026-12-10 — **Commit 11:** `libs/httpx` (`ProcessID` + `RequestLog`) trong cả invoice và bff; process ID UUIDv7 đi suốt bff → invoice qua header `X-Process-Id` (bff proxy gắn ID, xóa header trùng ở response); một dòng log mỗi request. Không thêm dependency.
+- 2026-12-12 — **Commit 17:** `processIDTransport` trong `libs/httpclient` gắn `X-Process-Id` từ context vào mọi call đi ra, nên typed client giữ cùng process ID bff → invoice. Docs go/05 + lesson 17.
 - 2026-12-12 — **Commit 16:** `loggingTransport` (RoundTripper) trong `libs/httpclient`, log mỗi call đi ra của bff. Docs go/05 + lesson 16.
 - 2026-12-12 — **Commit 15:** `libs/httpclient` (`Config` + `New`, timeout/dial/pool qua env), bff tạo client một lần, typed client và reverse proxy dùng chung Transport. Docs go/05 + lesson 15.
 
