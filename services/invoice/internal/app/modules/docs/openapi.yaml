@@ -4,6 +4,7 @@ info:
   version: v1
 tags:
   - name: health
+  - name: invoices
 paths:
   /health/liveness:
     get:
@@ -53,8 +54,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StartupResponse"
+  /invoices/{id}:
+    get:
+      tags: [invoices]
+      operationId: getInvoice
+      summary: Get one invoice (stub).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The invoice.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceResponse"
+        "500":
+          description: Internal error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
+    Invoice:
+      type: object
+      required: [id, data]
+      properties:
+        id:
+          type: string
+        data:
+          type: string
+    InvoiceResponse:
+      type: object
+      required: [message, statusCode, data]
+      properties:
+        message:
+          type: string
+        statusCode:
+          type: integer
+        processId:
+          type: string
+        data:
+          $ref: "#/components/schemas/Invoice"
+    ErrorResponse:
+      type: object
+      required: [message, statusCode]
+      properties:
+        message:
+          type: string
+        statusCode:
+          type: integer
+        processId:
+          type: string
     HealthIndicator:
       type: object
       required: [status]

@@ -22,7 +22,7 @@ Columns: working title · matching NestJS commit in `D:\workspace\einvoice` · t
 | 11 | `chore/setup: setup HTTP middleware` | 803368e setup middleware | 04 | `func(http.Handler) http.Handler` middleware: processId in context, request log with slog |
 | 12 | `chore/setup: setup common response envelope` | 8ea24ab setup common response dto | 04 | Response[T] generic envelope + helper writer |
 | 13 | `chore/setup: setup error handler and handler logging` | 78e85b1 setup interceptor and filter | 04 | domain errors → problem+json (RFC 9457), recover middleware, handler timing log |
-| 14 | `feat/http-client: call invoice service from bff with typed client` | ef3130c configure tcp bff-api | 05 | libs/invoice-api typed client over net/http |
+| 14 | `feat/http-client: call invoice service from bff with typed client` | ef3130c configure tcp bff-api | 05 | libs/invoiceapi typed client over net/http |
 | 15 | `feat/config: shared HTTP client config` | 9b8e9ce common tcp provider | 05 | libs/httpclient: base URLs, timeouts, transport |
 | 16 | `chore/setup: log internal HTTP calls` | a329eb4 setup tcp logging | 05 | logging http.RoundTripper |
 | 17 | `feat/http-client: standardize internal request and response` | a3f1de3 standardize TCP request and response | 05 | processId header propagation via context for the typed client (the bff reverse proxy already forwards it since 11), shared envelope |

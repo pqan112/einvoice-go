@@ -4,9 +4,11 @@ package app
 import (
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/pqan/einvoice/libs/filters"
 	"github.com/pqan/einvoice/libs/health"
+	"github.com/pqan/einvoice/libs/invoiceapi"
 	"github.com/pqan/einvoice/libs/middlewares"
 	"github.com/pqan/einvoice/libs/openapi"
 	"github.com/pqan/einvoice/services/bff/internal/app/modules/docs"
@@ -31,6 +33,11 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 			openapi.Link{Name: "eInvoice invoice API", URL: invoiceDocs + "/openapi.yaml"})
 		mux.Handle("GET "+invoiceDocs+"/openapi.yaml", http.StripPrefix(invoiceDocs, invoiceProxy))
 	}
+
+	// shortcut: hard-coded timeout, libs/httpclient (commit 15) owns transport config.
+	invoiceClient := invoiceapi.New(cfg.InvoiceURL, &http.Client{Timeout: 5 * time.Second})
+	// The method pattern is more specific than the "/api/invoices/" prefix below, so GET by id wins over the proxy.
+	mux.Handle("GET "+APIPrefix+"/invoices/{id}", invoice.GetInvoice(invoiceClient, logger))
 
 	// /api/invoices and /api/invoices/... reach invoice as /invoices and /invoices/...
 	mux.Handle(APIPrefix+"/invoices", http.StripPrefix(APIPrefix, invoiceProxy))

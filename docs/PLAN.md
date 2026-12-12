@@ -4,12 +4,15 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 13 xong, chờ commit.
-- **Commit tiếp theo:** 14.
+- **Commit đang làm:** 14 xong, chờ commit.
+- **Commit tiếp theo:** 15.
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 14: typed client `libs/invoiceapi` (thư mục = tên package, không gạch), stdlib `net/http`, nhận `*http.Client` qua constructor; bff `GET /api/invoices/{id}` gọi client và bọc envelope lần hai, route khác vẫn qua proxy; timeout 5s hard-code ở bff (commit 15 chuyển sang `libs/httpclient`); lỗi upstream tạm trả 500 (proxy trả 502), map lỗi để sau; `Invoice{id,data}` là stub dùng chung bff/invoice. Tag: einvoice-go, decision.
+- [pitfall] Commit 14: `r.PathValue` đã decode `%2F` nên phải `url.PathEscape(id)` trước `JoinPath`; `GET /api/invoices/{id}` thắng prefix `/api/invoices/` của proxy (mux chọn pattern cụ thể hơn); spec OpenAPI của bff phải ghi `/api/invoices/{id}` (bff không có `servers:`); `make kill` lỗi PowerShell ParserError ở `scripts/kill-ports.ps1` (chưa sửa). Tag: einvoice-go, pitfall.
 
 - [decision] Commit 13: lỗi trả body kiểu NestJS `{message,statusCode,processId}` (dùng `dto.Response`), không RFC 9457; sentinel `libs/apperr` (404/409/400) + `libs/filters` (`Write`, `WriteError`, `Recover`); `Recover` nằm trong `RequestLog`, ném lại `http.ErrAbortHandler`; 5xx không lộ nguyên nhân; `RequestLog` chọn mức log theo status. Tag: einvoice-go, decision.
 - [decision] Gỡ Jev/laya khỏi dự án (hook timeout vì model nạp lại ~15s > 10–12s). Tag: einvoice-go, decision.
@@ -73,8 +76,8 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 11 | xong | [commit-11](lessons/commit-11-http-middleware.md), [go/04](go/04-web-layer.md) |
 | 12 | xong | [commit-12](lessons/commit-12-response-envelope.md), [go/04](go/04-web-layer.md) |
 | 12a | xong | [commit-12a](lessons/commit-12a-folder-structure.md), [go/04](go/04-web-layer.md) |
-| 13 | xong, chờ commit | [commit-13](lessons/commit-13-error-handler.md), [go/04](go/04-web-layer.md) |
-| 14 | chưa làm |  |
+| 13 | xong | [commit-13](lessons/commit-13-error-handler.md), [go/04](go/04-web-layer.md) |
+| 14 | xong, chờ commit | [commit-14](lessons/commit-14-typed-client.md), [go/05](go/05-http-client.md) |
 | 15 | chưa làm |  |
 | 16 | chưa làm |  |
 | 17 | chưa làm |  |

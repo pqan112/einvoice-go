@@ -10,6 +10,7 @@ import (
 	"github.com/pqan/einvoice/libs/middlewares"
 	"github.com/pqan/einvoice/libs/openapi"
 	"github.com/pqan/einvoice/services/invoice/internal/app/modules/docs"
+	"github.com/pqan/einvoice/services/invoice/internal/app/modules/invoice"
 	"github.com/pqan/einvoice/services/invoice/internal/config"
 )
 
@@ -20,6 +21,7 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	if cfg.DocsEnabled {
 		openapi.Register(mux, "", "eInvoice invoice API", docs.Spec)
 	}
+	invoice.Register(mux)
 
 	// Wrap from the inside out: mux, Recover, RequestLog, ProcessID.
 	// ProcessID ends up outermost, so it runs first and the log line already sees the ID.

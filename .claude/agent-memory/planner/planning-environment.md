@@ -21,3 +21,4 @@ metadata:
 - `go run` and air run from the repo root: any relative path (e.g. per-service .env) is relative to the root, not the service folder.
 - Swagger UI multi-spec dropdown (`urls`) needs the Topbar: `swagger-ui-standalone-preset.js` + `layout: "StandaloneLayout"` (bundle alone = BaseLayout, ignores `urls`). Config docs: raw.githubusercontent.com/swagger-api/swagger-ui/v<ver>/docs/usage/configuration.md.
 - Roadmap commits whose NestJS counterpart is a tiny fix (e.g. f57f2d4) need a Go-specific scope taken from the commit-specs Notes column.
+- Verified 2026-12-12 (go1.27): ServeMux `GET /api/invoices/{id}` beats prefix `/api/invoices/` without conflict panic; `r.PathValue` decodes `%2F` to `/`, so escape ids with `url.PathEscape` before `URL.JoinPath`. Quick stdlib checks: scratch module + `go run`, no researcher.
