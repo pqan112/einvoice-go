@@ -54,10 +54,15 @@ func main() {
 	mux.Handle(apiPrefix+"/invoices", http.StripPrefix(apiPrefix, invoiceProxy))
 	mux.Handle(apiPrefix+"/invoices/", http.StripPrefix(apiPrefix, invoiceProxy))
 
-	// Outermost first: ProcessID runs before RequestLog so the log line already sees the ID.
+	// Wrap from the inside out: mux first, then RequestLog, then ProcessID.
+	// ProcessID ends up outermost, so it runs first and the log line already sees the ID.
+	logMiddleware := httpx.RequestLog(logger)
+	handler := logMiddleware(mux)
+	handler = httpx.ProcessID(handler)
+
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           httpx.ProcessID(httpx.RequestLog(logger)(mux)),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

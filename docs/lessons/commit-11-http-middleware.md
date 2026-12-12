@@ -11,7 +11,7 @@ Mỗi request có một process ID đi suốt cuộc gọi (bff → invoice) và
 
 - `libs/httpx/processid.go`: middleware `ProcessID`, hằng `ProcessIDHeader` (`X-Process-Id`), key context private `ctxKey`, getter `ProcessIDFrom(ctx)`. Dùng lại ID đến nếu là UUID hợp lệ, không thì sinh UUIDv7 bằng package chuẩn `uuid` của Go 1.27.4.
 - `libs/httpx/requestlog.go`: `statusRecorder` (nhớ status, số byte, có `Unwrap`) và `RequestLog(logger)`: một dòng `http request` gồm `process_id`, `method`, `path`, `status`, `bytes`, `duration`.
-- Hai `main.go`: `Handler: httpx.ProcessID(httpx.RequestLog(logger)(mux))`.
+- Hai `main.go`: bọc từng bước: `handler := logMiddleware(mux)` rồi `handler = httpx.ProcessID(handler)`.
 - `services/bff/internal/proxy/proxy.go`: `Rewrite` gắn ID của bff vào request sang invoice; `ModifyResponse` xóa bản copy header từ invoice để response chỉ có một `X-Process-Id`.
 - Không thêm dependency, không đổi `openapi.yaml`.
 

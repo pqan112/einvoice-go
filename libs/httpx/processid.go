@@ -24,7 +24,10 @@ func ProcessID(next http.Handler) http.Handler {
 		}
 		// Headers are frozen after the first write, so set it before next runs.
 		w.Header().Set(ProcessIDHeader, id)
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, id)))
+		// Context is immutable: WithValue returns a new context, WithContext returns a new request.
+		ctx := context.WithValue(r.Context(), ctxKey{}, id)
+		r = r.WithContext(ctx)
+		next.ServeHTTP(w, r)
 	})
 }
 

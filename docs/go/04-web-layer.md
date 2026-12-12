@@ -309,7 +309,7 @@ Chưa xem trong trình duyệt (cần internet cho CDN): hãy mở `http://local
 
 - `libs/httpx/processid.go`: middleware `ProcessID` và getter `ProcessIDFrom(ctx)`.
 - `libs/httpx/requestlog.go`: `statusRecorder` và middleware `RequestLog(logger)`.
-- Cả hai `main.go` (invoice, bff): `Handler: httpx.ProcessID(httpx.RequestLog(logger)(mux))`.
+- Cả hai `main.go` (invoice, bff): bọc từng bước: `handler := logMiddleware(mux)` rồi `handler = httpx.ProcessID(handler)`.
 - `services/bff/internal/proxy/proxy.go`: trong `Rewrite` đặt header `X-Process-Id` của request gửi sang invoice.
 
 ### Cách hoạt động
@@ -417,7 +417,10 @@ Nên Go chỉ có **một** cơ chế (bọc handler), còn NestJS có 5 loại.
 
 ```go
 // A(B(C(h))): chạy A-trước, B-trước, C-trước, h, C-sau, B-sau, A-sau
-srv.Handler = httpx.ProcessID(httpx.RequestLog(logger)(mux))
+logMiddleware := httpx.RequestLog(logger)
+handler := logMiddleware(mux)     // RequestLog bọc mux
+handler = httpx.ProcessID(handler) // ProcessID bọc ngoài cùng
+srv.Handler = handler
 ```
 
 ```text
@@ -444,3 +447,99 @@ response <-  ProcessID  <-  RequestLog  <-  mux  <-  handler
 - `recover` phải ở **ngoài** những gì nó cần bắt panic. Dự kiến commit 13: `ProcessID -> RequestLog -> Recover -> mux`. Recover nằm trong `RequestLog` để panic được đổi thành 500 và vẫn được log; nếu đặt recover ngoài cùng thì panic bỏ qua dòng log. Thứ tự cuối cùng sẽ chốt ở commit 13.
 - Guard (auth) phải ở **trong** `ProcessID` và `RequestLog`, để request bị từ chối 401 vẫn có ID và có dòng log.
 - Khi sang Gin (commit 18a): `r.Use(a, b)` chạy theo thứ tự đăng ký, và chỉ áp cho route đăng ký **sau** lệnh `Use`. Cùng ý tưởng, cú pháp khác.
+
+## Commit 12: response envelope
+
+*(thêm ở commit 12)* Envelope là "phong bì" JSON chung cho response thành công. Ở `libs/httpx/response.go`:
+
+```go
+type Response[T any] struct {
+	Message    string `json:"message"`
+	StatusCode int    `json:"statusCode"`
+	ProcessID  string `json:"processId,omitempty"`
+	Data       T      `json:"data,omitempty"`
+}
+
+httpx.WriteJSON(w, r, http.StatusOK, invoice) // handler gọi một dòng
+```
+
+- **Generic** (`[T any]`): `Data` mang đúng kiểu từng endpoint, không phải `any`. Compiler suy ra `T` từ đối số `data`.
+- **So với NestJS** (`libs/interface/src/lib/response.dto.ts`): NestJS gắn interceptor chạy tự động quanh controller; Go không có, nên handler gọi `WriteJSON` tường minh. Ít "phép màu" hơn, nhưng handler phải nhớ gọi.
+- Thứ tự ghi response: set header → `WriteHeader` → ghi body. Header set sau `WriteHeader` bị bỏ qua.
+- `omitempty` với `Data T`: giá trị zero của kiểu cơ bản (0, "", false) bị bỏ khỏi JSON; struct thì luôn xuất hiện.
+
+## Luồng chạy của một request (vòng đời)
+
+*(thêm sau commit 12)* NestJS có sẵn một dây chuyền cố định: middleware → guard → interceptor (trước) → pipe → handler → interceptor (sau) → exception filter. Mỗi bước là một khái niệm riêng, framework tự gọi theo thứ tự.
+
+Go không có dây chuyền đó. Chỉ có **một khái niệm: `http.Handler`** (thứ nhận request và ghi response). Mọi "bước" đều là một handler bọc handler khác, và **thứ tự do bạn tự lồng trong `main.go`**. Cái gì NestJS chia thành 5 loại, Go dùng một dạng `func(http.Handler) http.Handler` cho tất cả.
+
+### Bảng đối chiếu NestJS ↔ Go
+
+| NestJS | Go (repo này) | Trạng thái |
+| ------ | ------------- | ---------- |
+| Middleware (`LoggerMiddleware`, `forRoutes('*')`) | `httpx.ProcessID`, `httpx.RequestLog` bọc ngoài mux, `libs/httpx/` | **có** (commit 11) |
+| Routing (controller + `@Get()`) | `http.ServeMux`: `mux.Handle("GET /invoices", ...)` | **có** |
+| Guard (auth, role) | middleware gắn ở từng route, `mux.Handle(path, requirePermission(...)(h))` | chưa (commit 27, 33) |
+| Pipe (validate + transform input) | trong handler: decode JSON → validate struct tag → gọi service | chưa (commit 20) |
+| Handler / Controller | hàm `func(w, r)`, mỏng, gọi service | chưa (commit 20) |
+| Interceptor sau (`ZodSerializerInterceptor`, bọc response) | `httpx.WriteJSON` do handler gọi tường minh | **có** (commit 12), chưa ai gọi |
+| Interceptor đo thời gian | `RequestLog` (đã đo `duration`) | **có** |
+| Exception filter | middleware recover + helper map lỗi → problem+json | chưa (commit 13) |
+
+Khác biệt quan trọng: Guard và Interceptor của NestJS *biết route/handler nào sắp chạy* (đọc metadata `@Roles()`). Middleware Go bọc ngoài mux thì **chưa biết** route nào khớp; chỉ middleware gắn trực tiếp vào route mới biết.
+
+### Luồng hiện tại: gọi `GET /api/invoices` qua bff
+
+```text
+Client
+  │  GET /api/invoices
+  ▼
+┌─ bff :8080 ─────────────────────────────────────────────────────────┐
+│ http.Server (ReadHeaderTimeout 5s)                                    │
+│   1. httpx.ProcessID   đọc X-Process-Id (UUID hợp lệ) hoặc sinh       │
+│                        UUIDv7 → lưu vào context + set header response │
+│   2. httpx.RequestLog  ghi nhớ giờ bắt đầu, bọc statusRecorder        │
+│   3. ServeMux          khớp "/api/invoices"                           │
+│   4. http.StripPrefix  "/api/invoices" → "/invoices"                  │
+│   5. ReverseProxy      Rewrite: SetURL(invoice), SetXForwarded,       │
+│                        gắn X-Process-Id của bff vào request đi         │
+└───────────────────────────────┬─────────────────────────────────────┘
+                                ▼  GET /invoices  (X-Process-Id: <cùng ID>)
+┌─ invoice :8081 ─────────────────────────────────────────────────────┐
+│   1. httpx.ProcessID   thấy ID hợp lệ → dùng lại, không sinh mới      │
+│   2. httpx.RequestLog                                                 │
+│   3. ServeMux          (chưa có route /invoices → 404; commit 20)      │
+│   ← response + dòng log "http request" (process_id, status, ...)      │
+└───────────────────────────────┬─────────────────────────────────────┘
+                                ▼
+  bff: ModifyResponse xóa X-Process-Id trùng của invoice
+  (ProxyError → ErrorHandler → log + 502)
+  RequestLog (bff) ghi đúng 1 dòng: method, path, status, bytes, duration
+  ← Client nhận response, header X-Process-Id xuất hiện 1 lần
+```
+
+Code tương ứng: `services/bff/cmd/bff/main.go` (đoạn bọc từng bước: `handler := logMiddleware(mux)` rồi `handler = httpx.ProcessID(handler)`), `libs/httpx/processid.go`, `libs/httpx/requestlog.go`, `services/bff/internal/proxy/proxy.go`.
+
+Hai request không đi qua proxy:
+- `/health/*`: ProcessID → RequestLog → mux → `libs/health` (giữ dạng terminus, không bọc envelope).
+- `/api/docs`, `/api/docs/invoice/openapi.yaml`: ProcessID → RequestLog → mux → `libs/openapi` (spec invoice được proxy qua bff).
+
+### Luồng dự kiến sau này (để biết mình đang đi đâu)
+
+```text
+ProcessID → RequestLog → Recover(13) → ServeMux
+                                          └─ route: Auth/Guard(27,33) → handler
+                                                      handler: decode+validate(20) → service → repo
+                                                      handler: httpx.WriteJSON(12)  hoặc  lỗi → problem+json(13)
+```
+
+- `Recover` nằm trong `RequestLog` để panic vẫn thành 500 và vẫn có dòng log (chốt ở commit 13).
+- Guard nằm trong `ProcessID` và `RequestLog` để request bị 401 vẫn có ID và có log.
+- Khi sang Gin (commit 18a): cùng ý tưởng, nhưng `r.Use(...)`, `gin.Context` và nhóm route thay cho lồng tay.
+
+### Điều cần nhớ
+
+1. **Không có dây chuyền ngầm.** Muốn biết request đi qua những gì, đọc `Handler:` trong `main.go` từ ngoài vào trong, rồi các `mux.Handle`.
+2. **Ngoài cùng chạy trước khi vào, và chạy sau cùng khi ra** (như hành tây). `RequestLog` ghi log *sau* `next.ServeHTTP` nên thấy status cuối.
+3. **Không compiler nào kiểm thứ tự.** Đảo `ProcessID` và `RequestLog` thì code vẫn build, chỉ log thiếu `process_id`.

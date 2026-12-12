@@ -29,7 +29,8 @@ Columns: working title · matching NestJS commit in `D:\workspace\einvoice` · t
 | 18 | `feat/context: read request data via typed context helpers` | 20ab6f7 get TCP data with decorator | 04 | context keys + helper funcs (Go has no decorators) |
 | 18a | `refactor/gin: migrate HTTP layer from net/http to Gin` | - (not in einvoice) | 04 | the ONE framework lesson: Gin router/groups, gin.Context, binding + validator, gin.HandlerFunc middleware, recovery; adapt bff ReverseProxy and error/response helpers; compare boilerplate before/after. Verify Gin version with go-researcher |
 | 19 | `feat/mongodb: setup MongoDB driver` | dee9029 setup mongodb | 06 | mongo-driver v2 client, repository, timestamps |
-| 20 | `feat/invoice: create invoice API` | f31460c Create invoice API | 06 | invoice CRUD, status CREATED |
+| 20 | `feat/invoice: create invoice API` | f31460c Create invoice API | 06 | invoice CRUD, status CREATED. Written simply first (handler calls Mongo through one small repo), so 20a shows what layering fixes |
+| 20a | `refactor/invoice: split handler, service and repository layers` | - (NestJS has controller/service/module from the start) | 04 | the ONE layering lesson: `internal/invoice` split into handler.go (HTTP only), service.go (business rules, no `http` types), repository.go (Mongo only); interfaces defined by the consumer (service owns `Repository`, handler owns `Service`); constructor injection wired in `main.go` replaces NestJS modules/DI; compare controller/service/module/repo with the Go files; no new libs |
 | 21 | `feat/sql: setup PostgreSQL with pgx, sqlc and goose` | 8949d7c setup typeorm with postgresql | 07 | pgxpool, goose migrations, sqlc generate |
 | 22 | `feat/product-api: create product API` | b54c701 create product api | 07 | product CRUD |
 | 23 | `refactor/consistency: improve code consistency` | 9f1d92c improve code consistency | - | refactor pass |
