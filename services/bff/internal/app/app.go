@@ -26,14 +26,16 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	client := httpclient.New(cfg.HTTPClient, logger)
 	invoiceProxy := invoice.New(cfg.InvoiceURL, client.Transport, logger)
 
+	engine := gin.New()
+	health.Register(engine)
+
 	mux := http.NewServeMux()
-	health.Register(mux)
 	if cfg.DocsEnabled {
 		// The browser only reaches bff (in Docker invoice is private, and a call to another port needs CORS),
 		// so bff forwards the invoice spec: /api/docs/invoice/openapi.yaml reaches invoice as /openapi.yaml.
 		invoiceDocs := APIPrefix + "/docs/invoice"
 		invoiceLink := openapi.Link{Name: "eInvoice invoice API", URL: invoiceDocs + "/openapi.yaml"}
-		openapi.Register(mux, APIPrefix, "eInvoice bff API", docs.Spec, invoiceLink)
+		openapi.Register(engine, APIPrefix, "eInvoice bff API", docs.Spec, invoiceLink)
 		mux.Handle("GET "+invoiceDocs+"/openapi.yaml", http.StripPrefix(invoiceDocs, invoiceProxy))
 	}
 
@@ -45,9 +47,8 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	mux.Handle(APIPrefix+"/invoices", http.StripPrefix(APIPrefix, invoiceProxy))
 	mux.Handle(APIPrefix+"/invoices/", http.StripPrefix(APIPrefix, invoiceProxy))
 
-	// Gin sits in front of the mux: it has no routes yet, so NoRoute hands every request to the mux.
-	// Later commits move routes and middleware from the mux to Gin one by one.
-	engine := gin.New()
+	// Gin owns health and docs; every other route still lives in the mux and is reached through NoRoute.
+	// Later commits move the remaining routes and middleware from the mux to Gin one by one.
 	engine.NoRoute(func(c *gin.Context) {
 		// Gin presets the status to 404 for NoRoute; reset it so a mux handler that never calls WriteHeader still replies 200.
 		c.Status(http.StatusOK)

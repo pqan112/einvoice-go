@@ -5,14 +5,14 @@ import (
 	"net/http"
 	"runtime"
 
-	"github.com/pqan/einvoice/libs/dto"
+	"github.com/gin-gonic/gin"
 )
 
-// Register adds GET /health/liveness, /health/readiness and /health/startup to mux.
-func Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /health/liveness", livenessHandler)
-	mux.HandleFunc("GET /health/readiness", readinessHandler)
-	mux.HandleFunc("GET /health/startup", startupHandler)
+// Register adds GET /health/liveness, /health/readiness and /health/startup to r.
+func Register(r gin.IRoutes) {
+	r.GET("/health/liveness", livenessHandler)
+	r.GET("/health/readiness", readinessHandler)
+	r.GET("/health/startup", startupHandler)
 }
 
 // maxHeapBytes mirrors the NestJS liveness check: memory_heap limit 150 MB.
@@ -50,16 +50,16 @@ func newHealthResponse(checks map[string]indicator) healthResponse {
 	return res
 }
 
-func writeHealth(w http.ResponseWriter, res healthResponse) {
+func writeHealth(c *gin.Context, res healthResponse) {
 	code := http.StatusOK
 	if res.Status != "ok" {
 		code = http.StatusServiceUnavailable
 	}
-	dto.Write(w, code, res)
+	c.JSON(code, res)
 }
 
 // livenessHandler: is the process alive and not leaking memory?
-func livenessHandler(w http.ResponseWriter, _ *http.Request) {
+func livenessHandler(c *gin.Context) {
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
 
@@ -68,17 +68,17 @@ func livenessHandler(w http.ResponseWriter, _ *http.Request) {
 		heap.Status = "down"
 	}
 	checks := map[string]indicator{"memory_heap": heap}
-	writeHealth(w, newHealthResponse(checks))
+	writeHealth(c, newHealthResponse(checks))
 }
 
 // readinessHandler: can the service take traffic? No dependencies yet;
 // later commits add Mongo, Postgres, Redis and Kafka pings here.
-func readinessHandler(w http.ResponseWriter, _ *http.Request) {
+func readinessHandler(c *gin.Context) {
 	checks := map[string]indicator{}
-	writeHealth(w, newHealthResponse(checks))
+	writeHealth(c, newHealthResponse(checks))
 }
 
 // startupHandler: has the service finished booting?
-func startupHandler(w http.ResponseWriter, _ *http.Request) {
-	dto.Write(w, http.StatusOK, map[string]string{"status": "ok"})
+func startupHandler(c *gin.Context) {
+	c.JSON(http.StatusOK, map[string]string{"status": "ok"})
 }

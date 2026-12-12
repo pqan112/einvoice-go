@@ -18,16 +18,17 @@ import (
 
 // New returns the handler of the whole service.
 func New(cfg config.Config, logger *slog.Logger) http.Handler {
-	mux := http.NewServeMux()
-	health.Register(mux)
+	engine := gin.New()
+	health.Register(engine)
 	if cfg.DocsEnabled {
-		openapi.Register(mux, "", "eInvoice invoice API", docs.Spec)
+		openapi.Register(engine, "", "eInvoice invoice API", docs.Spec)
 	}
+
+	mux := http.NewServeMux()
 	invoice.Register(mux)
 
-	// Gin sits in front of the mux: it has no routes yet, so NoRoute hands every request to the mux.
-	// Later commits move routes and middleware from the mux to Gin one by one.
-	engine := gin.New()
+	// Gin owns health and docs; every other route still lives in the mux and is reached through NoRoute.
+	// Later commits move the remaining routes and middleware from the mux to Gin one by one.
 	engine.NoRoute(func(c *gin.Context) {
 		// Gin presets the status to 404 for NoRoute; reset it so a mux handler that never calls WriteHeader still replies 200.
 		c.Status(http.StatusOK)

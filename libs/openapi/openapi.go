@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"html/template"
 	"net/http"
+
+	"github.com/gin-gonic/gin"
 )
 
 // pageHTML loads Swagger UI from the unpkg CDN (version pinned), so the browser needs internet.
@@ -43,19 +45,18 @@ type Link struct {
 	URL  string `json:"url"`
 }
 
-// Register adds GET <prefix>/openapi.yaml (the raw spec) and GET <prefix>/docs (Swagger UI) to mux.
+// Register adds GET <prefix>/openapi.yaml (the raw spec) and GET <prefix>/docs (Swagger UI) to r.
 // The page lists this spec first, then the extra specs in more (for example another service's spec).
-func Register(mux *http.ServeMux, prefix, title string, spec []byte, more ...Link) {
+func Register(r gin.IRoutes, prefix, title string, spec []byte, more ...Link) {
 	specURL := prefix + "/openapi.yaml"
 	self := Link{Name: title, URL: specURL}
 	links := append([]Link{self}, more...)
 
-	mux.HandleFunc("GET "+specURL, func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/yaml")
-		_, _ = w.Write(spec)
+	r.GET(specURL, func(c *gin.Context) {
+		c.Data(http.StatusOK, "application/yaml", spec)
 	})
 
-	mux.HandleFunc("GET "+prefix+"/docs", func(w http.ResponseWriter, _ *http.Request) {
+	r.GET(prefix+"/docs", func(c *gin.Context) {
 		// Render into a buffer first so a template error can still become a 500.
 		var buf bytes.Buffer
 		data := struct {
@@ -63,10 +64,9 @@ func Register(mux *http.ServeMux, prefix, title string, spec []byte, more ...Lin
 			URLs  []Link
 		}{Title: title, URLs: links}
 		if err := page.Execute(&buf, data); err != nil {
-			http.Error(w, "render docs page", http.StatusInternalServerError)
+			c.String(http.StatusInternalServerError, "render docs page")
 			return
 		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write(buf.Bytes())
+		c.Data(http.StatusOK, "text/html; charset=utf-8", buf.Bytes())
 	})
 }

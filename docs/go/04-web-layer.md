@@ -784,3 +784,46 @@ Log khởi động có thêm dòng `[GIN-debug] [WARNING] Running in "debug" mod
 1. `*gin.Engine` là `http.Handler`, nên Gin và `net/http` sống chung được.
 2. Trong `NoRoute`, status mặc định là 404, không phải 200.
 3. Chạy thật mới thấy lỗi này: build, vet và lint đều xanh.
+
+## Commit 18c: health và docs chuyển sang Gin
+
+### Thuật ngữ (đọc trước)
+
+- **`gin.IRoutes`**: interface của Gin cho "nơi đăng ký route" (`GET`, `POST`, `Use`...). `*gin.Engine` và `*gin.RouterGroup` đều thỏa, nên `Register` nhận nó dùng được cho engine hoặc group.
+- **`gin.HandlerFunc`**: `func(c *gin.Context)`. `c` gộp `w` và `r`: `c.Writer`, `c.Request`.
+- **`c.JSON(code, v)`**: set `Content-Type: application/json; charset=utf-8`, ghi status, encode JSON. **`c.Data(code, contentType, bytes)`**: ghi byte thô.
+
+### Làm gì
+
+`libs/health` và `libs/openapi` nhận `gin.IRoutes` thay cho `*http.ServeMux`; handler đổi chữ ký sang `gin.HandlerFunc`:
+
+```go
+func Register(r gin.IRoutes) {
+	r.GET("/health/liveness", livenessHandler)
+	...
+}
+// openapi: spec = c.Data(200, "application/yaml", spec); trang docs = c.Data(200, "text/html; charset=utf-8", buf.Bytes())
+```
+
+Ở `app.New` của bff và invoice, engine được tạo trước, health và docs đăng ký lên engine; mux chỉ còn route invoice và proxy, vẫn đến qua `NoRoute`. Route Gin khớp trước, nên không còn va chạm với mux. Spec invoice proxy ở bff (`/api/docs/invoice/openapi.yaml`) vẫn ở mux vì chưa khớp route nào của Gin.
+
+`libs/health` không còn dùng `dto.Write` vì `c.JSON` thay thế.
+
+### So sánh với bản NestJS
+
+`@Controller('health')` + `@Get('liveness')` ở NestJS tương ứng `r.GET("/health/liveness", h)`; khác là Go đăng ký bằng hàm, không bằng decorator.
+
+### Output thật
+
+Cả bff (8080) và invoice (8081): `/health/liveness|readiness|startup` 200 `application/json; charset=utf-8`, `/docs` (bff: `/api/docs`) 200 `text/html`, `/openapi.yaml` 200 `application/yaml`. `/api/docs/invoice/openapi.yaml` và `/api/invoices/x` vẫn 200 qua mux.
+
+### Khác biệt nhỏ so với mux
+
+- Content-Type JSON giờ có `; charset=utf-8`.
+- Gin mặc định `RedirectTrailingSlash`: `/health/liveness/` bị redirect về không dấu `/`, mux thì 404. Chưa ảnh hưởng gì.
+
+### Cần nhớ
+
+1. Đăng ký route lên interface (`gin.IRoutes`) thay vì kiểu cụ thể, để dùng được cho engine lẫn group.
+2. Route cụ thể của Gin thắng `NoRoute`; mux chỉ nhận phần còn lại.
+3. Với `c.Data` và `c.JSON`, status truyền thẳng vào lệnh ghi, không có pitfall status 404 của `NoRoute` như 18b.
