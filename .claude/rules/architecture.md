@@ -25,7 +25,7 @@ Stripe webhook ──► bff ──► invoice: status PAID
 
 | Need                                        | Choice                                                              | NestJS version              |
 | ------------------------------------------- | ------------------------------------------------------------------- | --------------------------- |
-| Client → system                             | BFF with `net/http` (Gin from commit 18a) + `httputil.ReverseProxy` | `apps/bff`                  |
+| Client → system                             | BFF with `net/http` (Gin from commit 18b) + `httputil.ReverseProxy` | `apps/bff`                  |
 | Sync internal call, simple CRUD             | small typed client per service in `libs/<svc>-api` over `net/http`  | TCP transport               |
 | Sync internal call, frequent, strict schema | gRPC + `.proto` in `proto/` (buf)                                   | gRPC authorizer/user-access |
 | Async event                                 | Kafka with `franz-go` (producer + consumer group)                   | Kafka emit                  |
@@ -36,7 +36,7 @@ Why not:
 
 - **Service discovery / config server:** Docker DNS (`http://invoice:8080`) and env vars solve discovery and config here.
 - **Fiber:** built on fasthttp, not compatible with `net/http` (breaks `ReverseProxy`, `httptest`, std middleware); `Ctx` is reused between requests. Not used.
-- **Gin before commit 18a:** learn plain `net/http` first, then migrate to Gin in its own lesson so you see exactly what the framework adds (binding, validation, route groups, `gin.Context`).
+- **Gin before commit 18b:** learn plain `net/http` first, then migrate to Gin in its own lesson so you see exactly what the framework adds (binding, validation, route groups, `gin.Context`).
 - **ORM (GORM):** `sqlc` generates typed code from real SQL; SQL stays visible.
 - **DI framework (Wire, fx):** constructors called by hand in `main.go` are enough.
 

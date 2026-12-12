@@ -626,3 +626,11 @@ Bài tập:
 - Hai package cùng tên `config` (`libs/config` và `services/<svc>/internal/config`) nên import bằng alias `sharedconfig`.
 - Cổng dự kiến: bff 8080, invoice 8081, product 8082, user-access 8083, authorizer 8084, pdf-generator 8085, media 8086, mail 8087 (chỉ ghi trong docs, chưa tạo).
 - Chỉ thêm bff; sáu service rỗng khác bị bỏ (NestJS d7e7816 cũng chỉ có bff).
+
+### Q: `internal/` để làm gì? Có cần không? Bỏ đi thì sao? (câu hỏi của bạn trong buổi học, commit 18a)
+
+`internal` là quy tắc do **compiler Go** áp: package nằm dưới `.../internal/...` chỉ được import bởi code nằm trong thư mục **cha** của `internal`. Ở repo này, `services/invoice/internal/...` chỉ `services/invoice/...` import được; `services/bff` hay `libs` import vào sẽ lỗi biên dịch (`use of internal package not allowed`).
+
+- **Vì sao dùng:** một module chứa nhiều service. `internal` giữ ranh giới "mỗi service tự sở hữu code của nó": bff không thể với vào config hay module của invoice. Muốn dùng chung thì phải đưa lên `libs/` (công khai, có chủ ý). Giống `private` ở cấp package.
+- **Có cần không:** không bắt buộc. Bỏ đi thì code vẫn build và chạy y hệt; `main.go` ở `cmd/` không cần `internal` để chạy.
+- **Bỏ đi thì sao:** mất lớp bảo vệ. Service này import nhầm code của service kia vẫn biên dịch được, ranh giới chỉ còn dựa vào kỷ luật. Với thư viện công khai thì phần "bề mặt API" bị lộ hết, người ngoài import rồi sau này bạn đổi tên là vỡ code của họ.

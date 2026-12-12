@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 18 (xong, chờ commit).
-- **Commit tiếp theo:** 18a.
+- **Commit đang làm:** 18a (xong, chờ commit).
+- **Commit tiếp theo:** 18b (Gin engine bọc ServeMux). Gin tách 18a–18g; commit 20 viết layered ngay (20a gộp vào 20).
 
 ## Quyết định chờ lưu
 
@@ -88,11 +88,17 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 15 | xong | [commit-15](lessons/commit-15-httpclient.md), [go/05](go/05-http-client.md) |
 | 16 | xong | [commit-16](lessons/commit-16-log-http-calls.md), [go/05](go/05-http-client.md) |
 | 17 | xong | [commit-17](lessons/commit-17-process-id-propagation.md), [go/05](go/05-http-client.md) |
-| 18 | xong, chờ commit | [commit-18](lessons/commit-18-context-helpers.md), [go/04](go/04-web-layer.md) |
-| 18a | chưa làm | |
+| 18 | xong | [commit-18](lessons/commit-18-context-helpers.md), [go/04](go/04-web-layer.md) |
+| 18a | xong, chờ commit | [commit-18a](lessons/commit-18a-gin-from-scratch-guide.md), [setup/gin](setup/gin-from-scratch.md) |
+| 18b | chưa làm | Gin engine bọc ServeMux |
+| 18c | chưa làm | health + docs sang Gin |
+| 18d | chưa làm | route invoice sang Gin, bỏ mux |
+| 18e | chưa làm | ProcessID middleware |
+| 18f | chưa làm | RequestLog middleware |
+| 18g | chưa làm | Recover + response helper |
 | 19 | chưa làm |  |
 | 20 | chưa làm |  |
-| 20a | chưa làm | (thêm theo yêu cầu: tách handler / service / repository, thay controllers/services/modules của NestJS) |
+| 20a | bỏ | gộp vào 20: tách handler / service / repository ngay từ đầu, theo cấu trúc module NestJS |
 | 21 | chưa làm |  |
 | 22 | chưa làm |  |
 | 23 | chưa làm |  |
@@ -157,6 +163,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - 2026-12-10 — **Commit 10:** `libs/openapi.Register` nhận thêm `Link`; trang `/api/docs` của bff có dropdown bff | invoice (spec invoice proxy qua `/api/docs/invoice/openapi.yaml`); log URL docs lúc khởi động ở bff và invoice.
 
 - 2026-12-10 — **Commit 11:** `libs/httpx` (`ProcessID` + `RequestLog`) trong cả invoice và bff; process ID UUIDv7 đi suốt bff → invoice qua header `X-Process-Id` (bff proxy gắn ID, xóa header trùng ở response); một dòng log mỗi request. Không thêm dependency.
+- 2026-12-12 — **Commit 18a:** docs hướng dẫn Gin từ đầu (`docs/setup/gin-from-scratch.md`), trả lời `internal/` ở go/02; tách Gin thành 18a–18g, bỏ 20a (layered ngay ở 20).
 - 2026-12-12 — **Commit 18:** thêm `WithProcessID` cạnh `ProcessIDFrom` (context helper có kiểu, thay decorator NestJS). Docs go/04 + lesson 18.
 - 2026-12-12 — **Commit 17:** `processIDTransport` trong `libs/httpclient` gắn `X-Process-Id` từ context vào mọi call đi ra, nên typed client giữ cùng process ID bff → invoice. Docs go/05 + lesson 17.
 - 2026-12-12 — **Commit 16:** `loggingTransport` (RoundTripper) trong `libs/httpclient`, log mỗi call đi ra của bff. Docs go/05 + lesson 16.

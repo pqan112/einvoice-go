@@ -11,6 +11,7 @@ metadata:
 - air on Windows always kills the child with `TASKKILL /F /T`; `send_interrupt` ignored, so graceful shutdown never runs under air. `bin` key deprecated: use `entrypoint`.
 - 2026-12-10: golangci-lint 2.15.0 installed (in PATH via bash). It embeds gofumpt + goimports as v2 `formatters`: no separate gofumpt binary needed. `golangci-lint fmt` with NO config enables no formatter = silent no-op (tested).
 - 2026-12-10: go1.27.4 has std package `uuid` (import path `"uuid"`, not `crypto/uuid`): `uuid.NewV7().String()` runs. No google/uuid needed.
+- 2026-12-13 Gin (researcher, source-read): newest seen v1.12.0 (go 1.26 min). gin.Recovery swallows http.ErrAbortHandler; GIN_MODE read in gin init() (before godotenv); GET :id + *path in same method tree panics at registration; NoRoute runs Use middleware; c.Value ignores request ctx unless ContextWithFallback.
 - Test lint config without writing the repo: `golangci-lint run -c <scratchpad>/golangci.yml` from repo root (path warning harmless).
 
 **Why:** researcher answers from release notes can disagree with the real binary.
