@@ -5,7 +5,7 @@ description: Start a commit of the einvoice-go learning project. Use when the us
 
 # commit-start
 
-1. Recall state. Send these calls in ONE parallel batch (each raced against its timeout, see `.claude/rules/tools.md`):
+1. Recall state. Send these calls in ONE parallel batch (each raced against its timeout, see `.claude/guides/tools.md`):
    - read `docs/PLAN.md`; set "Commit đang làm" to this commit;
    - `memorygraph` search with tag `einvoice-go` (45s);
    - if "Quyết định chờ lưu" in PLAN.md is not empty and memorygraph answered, save those decisions now.
@@ -20,5 +20,9 @@ description: Start a commit of the einvoice-go learning project. Use when the us
    4. Files to create or change
    5. Step-by-step implementation plan (no tests until commits 53–54)
    6. New dependencies + why (only if needed)
-6. Wait for my go-ahead. Run agent `coder` with the plan file path (add every new decision and change I made in chat to the file first; the coder never sees the conversation). Check its report and the diff against the plan. Then run agent `reviewer` (prompt: plan file path, coder report; it reads the diff and the coder's build result; it runs neither the build nor the service). Review loop: PASS = stop, no more loop. FAIL = send the findings to the same coder with `SendMessage`, then ask the same reviewer to re-check with `SendMessage`; at most 2 fix rounds. Still FAIL after round 2 = stop and show me the open findings (never loop further). Report deviations and open questions to me.
+6. Wait for my go-ahead. Before the coder, run `python .claude/hooks/coder_hints.py <plan-file>` (Jev suggests skills and rules for the coder; ~12s max). Exit 0: it appended `## Jev hints for coder`. Exit 2 (Jev down): say "jev skipped"; the planner's `### Hints for coder` section is the fallback (on the light path, write that section yourself). Then run agent `coder` with the plan file path (add every new decision and change I made in chat to the file first; the coder never sees the conversation). Check its report and the diff against the plan. Then run agent `reviewer` (prompt: plan file path, coder report; it reads the diff and the coder's build result; it runs neither the build nor the service). Review loop: PASS = stop, no more loop. FAIL = send the findings to the same coder with `SendMessage`, then ask the same reviewer to re-check with `SendMessage`; at most 2 fix rounds. Still FAIL after round 2 = stop and show me the open findings (never loop further). Report deviations and open questions to me.
 7. When done, run the `commit-finish` skill.
+
+## Language
+
+Talk to the user in Vietnamese. Talk to subagents in English, short: key facts only, no filler (see `.claude/rules/language.md`). Summarize subagent reports in Vietnamese for the user.

@@ -15,5 +15,9 @@ Run the steps in order. Report each result faithfully. If anything fails, fix it
    - what changed (files, grouped)
    - decisions + rejected alternatives
    - what to review (`file:line` pointers)
-   - commit message written from the actual diff (rules in `.claude/rules/commit-workflow.md` "Commit message"); the working title in `references/commit-specs.md` is only a hint. Explain in one line why this message fits the code. If the diff should be two commits, give both messages and the `git add` paths for each.
+   - commit message written from the actual diff (rules in `.claude/guides/commit-workflow.md` "Commit message"); the working title in `references/commit-specs.md` is only a hint. Explain in one line why this message fits the code. If the diff should be two commits, give both messages and the `git add` paths for each.
 6. **STOP.** (graphify is refreshed by the pre-commit hook; do not run `graphify update .` here.) Never run `git commit`. Do not start the next commit.
+
+## Language
+
+Talk to the user in Vietnamese. Talk to subagents in English, short: key facts only, no filler (see `.claude/rules/language.md`). Summarize subagent reports in Vietnamese for the user.

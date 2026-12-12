@@ -13,6 +13,8 @@ You may use AI to write code, but the purpose is learning.
 - Prefer simple code over premature abstractions.
 - Explain every new term in plain words the first time it appears: in the commit-start plan, in chat, and in the topic doc's `Thuật ngữ (đọc trước)` section. Never assume jargon is known (e.g. goroutine, context, interface satisfaction, module, middleware). Use an everyday analogy or a concrete example.
 
+- Ponytail (minimal-code plugin) is enabled, but these teaching rules win: if minimal code would hide a concept I need to learn, keep the explicit version and explain it.
+
 Do NOT introduce anything the commit roadmap does not need:
 
 - Kubernetes, service mesh

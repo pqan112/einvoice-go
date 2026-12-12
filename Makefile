@@ -1,0 +1,90 @@
+# einvoice-go: one entry point for everything project-related. Run `make help`.
+# Works with GNU make on Windows (winget install ezwinports.make). Recipes use only go/docker/powershell,
+# so they run the same under cmd.exe or Git Bash.
+
+PORTS ?= 8080 8081
+INVOICE := ./services/invoice/cmd/invoice
+BFF     := ./services/bff/cmd/bff
+
+comma := ,
+
+.DEFAULT_GOAL := help
+.PHONY: help build vet lint fmt check tidy bins dev run-invoice run-bff up down ps logs kill stop hooks
+
+help:
+	@$(info Usage: make target)
+	@$(info )
+	@$(info Quality)
+	@$(info   build         go build all packages)
+	@$(info   vet           go vet)
+	@$(info   lint          golangci-lint run)
+	@$(info   fmt           golangci-lint fmt$(comma) gofumpt and goimports in place)
+	@$(info   check         build + vet + lint$(comma) run before every commit)
+	@$(info   tidy          go mod tidy)
+	@$(info Run)
+	@$(info   dev           invoice with hot reload$(comma) go tool air)
+	@$(info   run-invoice   go run invoice$(comma) port 8081)
+	@$(info   run-bff       go run bff$(comma) port 8080)
+	@$(info   bins          build bin/invoice.exe and bin/bff.exe)
+	@$(info Infra)
+	@$(info   up            docker compose up -d)
+	@$(info   down          docker compose down$(comma) volumes kept)
+	@$(info   ps            docker compose ps)
+	@$(info   logs          docker compose logs -f --tail=100)
+	@$(info Stop)
+	@$(info   kill          stop whatever listens on PORTS$(comma) default 8080 8081)
+	@$(info   stop          kill + down)
+	@$(info Setup)
+	@$(info   hooks         git config core.hooksPath .githooks)
+	@:
+
+build:
+	go build ./...
+
+vet:
+	go vet ./...
+
+lint:
+	golangci-lint run
+
+fmt:
+	golangci-lint fmt
+
+check: build vet lint
+
+tidy:
+	go mod tidy
+
+dev:
+	go tool air
+
+run-invoice:
+	go run $(INVOICE)
+
+run-bff:
+	go run $(BFF)
+
+bins:
+	go build -o bin/invoice.exe $(INVOICE)
+	go build -o bin/bff.exe $(BFF)
+
+up:
+	docker compose up -d
+
+down:
+	docker compose down
+
+ps:
+	docker compose ps
+
+logs:
+	docker compose logs -f --tail=100
+
+# Kill by listening port, never by image name: a name match could also kill an air session you want to keep.
+kill:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/kill-ports.ps1 $(PORTS)
+
+stop: kill down
+
+hooks:
+	git config core.hooksPath .githooks

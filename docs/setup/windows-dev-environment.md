@@ -26,6 +26,14 @@ go tool air
 # sau này: buf (commit 40), sqlc + goose (commit 21)
 ```
 
+## make (điểm vào chung của dự án)
+
+```powershell
+winget install ezwinports.make   # mở terminal mới; kiểm tra: make help
+```
+
+Mọi lệnh liên quan dự án nằm trong `Makefile` (`make check`, `make dev`, `make up`, `make kill`...). `make kill` dừng tiến trình đang nghe cổng 8080/8081 (theo cổng, không theo tên image).
+
 ## Python + graphify + git hooks
 
 ```powershell

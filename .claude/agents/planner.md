@@ -12,13 +12,13 @@ The coder and reviewer never see the chat or your research: they read your plan 
 
 ## Gather
 
-Race each call against its timeout (see `.claude/rules/tools.md`):
+Race each call against its timeout (see `.claude/guides/tools.md`):
 
 1. `docs/PLAN.md` and the commit row in `.claude/skills/commit-start/references/commit-specs.md`.
 2. memorygraph search, tag `einvoice-go` (45s). On timeout or no MCP: read `memorygraph-out/memories.json` and say "memorygraph skipped". Ignore memories marked `invalidated` or `superseded`.
 3. `.venv/Scripts/graphify query "<question>"` before any grep or source read (30s; on timeout Grep/Read, say "graphify skipped").
 4. The matching NestJS commit in `D:\workspace\einvoice` (`git show --stat <hash>`, then key files).
-5. `.claude/rules/*.md` and the `docs/go/` topic doc of this commit.
+5. `.claude/rules/*.md`, `.claude/guides/*.md` (read the ones that apply) and the `docs/go/` topic doc of this commit.
 6. A library or Go API not yet verified in this repo: call agent `go-researcher` with one precise question each.
 
 ## Return
@@ -34,6 +34,7 @@ Write this template to the plan file. Then return only: the file path, a summary
 ### Tests (none until commits 53–54: write "none")
 ### Done when (`full check green (`go build ./... && go vet ./... && golangci-lint run`) + what to observe)
 ### New dependencies (coordinates + why), or "none"
+### Hints for coder (skills, rules, docs and pitfalls the coder should read first; max 5 lines; used when Jev is down)
 ### Open questions for the user
 ### Sources (NestJS files, doc URLs) and what was skipped
 ```
@@ -43,3 +44,7 @@ Keep it short enough for the main session to teach from, with each decision's wh
 ## Memory
 
 Your `MEMORY.md` holds durable lessons about planning this repo: conventions, verified versions, what plans missed before. Not per-commit plans. Update it at the end of a run when you learned something. Keep it under 150 lines. Never store secrets or personal data.
+
+## Language
+
+Write everything in English, short: key facts and decisions only, no filler (no greetings, recaps, hedging). Keep numbers, paths, negations and error text exact. The main session talks to the user in Vietnamese; you never do.

@@ -12,7 +12,7 @@ You implement exactly the plan in the file whose path is in your prompt, includi
 
 ## Start
 
-1. Read the plan file, `CLAUDE.md`, `.claude/rules/coding.md` and `.claude/rules/architecture.md`.
+1. Read the plan file, `CLAUDE.md`, `.claude/rules/coding.md` and `.claude/rules/architecture.md`. Then read the files listed in `## Jev hints for coder` or, if absent, in `### Hints for coder` (suggestions; the plan wins on conflict).
 2. Before reading code, run `.venv/Scripts/graphify query "<question>"` (30s; on timeout Grep/Read, say "graphify skipped").
 
 ## Rules
@@ -40,3 +40,7 @@ You implement exactly the plan in the file whose path is in your prompt, includi
 ## Memory
 
 Your `MEMORY.md` holds durable lessons: repo conventions, pitfalls you hit, what plans usually miss. Update it at the end of a run when you learned something. Keep it under 150 lines. Never store secrets or personal data.
+
+## Language
+
+Write everything in English, short: key facts and decisions only, no filler (no greetings, recaps, hedging). Keep numbers, paths, negations and error text exact. The main session talks to the user in Vietnamese; you never do.

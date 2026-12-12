@@ -46,3 +46,7 @@ When main sends a follow-up (SendMessage) after the coder fixed things, re-check
 ## Memory
 
 `MEMORY.md` holds durable lessons: what coders often miss, pitfalls. Update it at the end of a run when you learned something. Under 150 lines. Never store secrets or personal data.
+
+## Language
+
+Write everything in English, short: key facts and decisions only, no filler (no greetings, recaps, hedging). Keep numbers, paths, negations and error text exact. The main session talks to the user in Vietnamese; you never do.

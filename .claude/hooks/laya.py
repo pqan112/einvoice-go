@@ -66,6 +66,17 @@ def read_event():
         return {}
 
 
+def md_docs(rel_dir):
+    """Plain markdown docs (rules, guides): name = file stem, description = first heading."""
+    found = []
+    for md in sorted((ROOT / rel_dir).glob("*.md")):
+        text = md.read_text(encoding="utf-8", errors="replace")
+        title = re.search(r"^#\s+(.+)$", text, re.M)
+        found.append({"name": md.stem, "description": title.group(1) if title else md.stem,
+                      "path": md.relative_to(ROOT).as_posix()})
+    return found
+
+
 def skills(cfg):
     found = []
     for lib in cfg["libraries"]:
