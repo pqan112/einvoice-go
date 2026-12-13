@@ -186,3 +186,19 @@ exit 1
 
 - Hai package cùng tên `config` nên service phải dùng alias `sharedconfig`.
 - Đổi tag trong `Base` ảnh hưởng mọi service.
+
+### Q: Vì sao `cfg.GinMode()` gọi được trên `config.Config` trong khi method nằm ở `Base`? (câu hỏi của bạn trong buổi học)
+
+Vì `Config` **nhúng** (embed) `Base`: trong struct ghi `sharedconfig.Base` mà không đặt tên field. Go "đẩy lên" (promote) mọi field và method của `Base` thành của `Config`:
+
+```go
+type Config struct {
+	sharedconfig.Base // không có tên field = embedding
+	Port int
+}
+
+cfg.GinMode()      // viết gọn, Go tự hiểu là cfg.Base.GinMode()
+cfg.Base.GinMode() // viết đầy đủ, cùng kết quả
+```
+
+Đây là composition (ghép), không phải kế thừa: `Config` không phải một loại `Base`, nó chỉ chứa một `Base` và mượn method của nó. Receiver `(b Base)` của method vẫn nhận `cfg.Base`, nên `GinMode` chỉ thấy các field của `Base` (`LogLevel`), không thấy `Port`.

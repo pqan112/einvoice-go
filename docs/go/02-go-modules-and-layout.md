@@ -634,3 +634,7 @@ Bài tập:
 - **Vì sao dùng:** một module chứa nhiều service. `internal` giữ ranh giới "mỗi service tự sở hữu code của nó": bff không thể với vào config hay module của invoice. Muốn dùng chung thì phải đưa lên `libs/` (công khai, có chủ ý). Giống `private` ở cấp package.
 - **Có cần không:** không bắt buộc. Bỏ đi thì code vẫn build và chạy y hệt; `main.go` ở `cmd/` không cần `internal` để chạy.
 - **Bỏ đi thì sao:** mất lớp bảo vệ. Service này import nhầm code của service kia vẫn biên dịch được, ranh giới chỉ còn dựa vào kỷ luật. Với thư viện công khai thì phần "bề mặt API" bị lộ hết, người ngoài import rồi sau này bạn đổi tên là vỡ code của họ.
+
+### Q: Có nên tách interface ra file riêng rồi implements như Spring Boot không? (câu hỏi của bạn trong buổi học)
+
+Không. Go khai báo interface ở **package dùng nó** (consumer), nhỏ 1–3 method, ví dụ `invoiceRepo` nằm ngay trong `service.go`. Kiểu nào có đủ method thì tự thỏa interface, không cần `implements`, nên không có "file contract" riêng. Chỉ khi nhiều package cùng cần một contract thì nó mới được đưa vào `libs/`.

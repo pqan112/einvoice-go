@@ -25,6 +25,7 @@ Exactly one line: no body, no author or co-author line. Format (NestJS commitlin
 ## Definition of done
 
 - Implementation works; `make check` passes (skip only for a commit with no Go code).
+- Code is plain to read: `code-simplifier` items 8–10 done (Go magic commented, plain names, newcomer read); a line that cannot be made plainer has a comment and a docs entry.
 - Docs updated (`docs/lessons/`, `docs/go/`, `docs/PLAN.md`).
 - I can observe the result (endpoint, log, Swagger, container).
 - Decisions, review points and commit message given, then STOP.

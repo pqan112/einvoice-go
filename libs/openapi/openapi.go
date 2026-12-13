@@ -45,7 +45,7 @@ type Link struct {
 	URL  string `json:"url"`
 }
 
-// RegisterSpec adds only GET <prefix>/openapi.yaml, for a service whose docs page lives in another service (bff).
+// RegisterSpec adds only GET <prefix>/openapi.yaml, for a spec that is shown on a docs page of another service (bff).
 func RegisterSpec(r gin.IRoutes, prefix string, spec []byte) {
 	r.GET(prefix+"/openapi.yaml", func(c *gin.Context) {
 		c.Data(http.StatusOK, "application/yaml", spec)

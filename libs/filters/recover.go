@@ -19,10 +19,12 @@ type recoverer struct {
 // Register it after RequestLog so the panicking request still gets a log line with status 500.
 func Recover(logger *slog.Logger) gin.HandlerFunc {
 	rc := recoverer{logger: logger}
+	// rc.handle without () is a method value: a function that remembers rc, so Gin can call it later.
 	return rc.handle
 }
 
 func (rc recoverer) handle(c *gin.Context) {
+	// defer runs handlePanic when handle ends, also when a handler below it panicked.
 	defer rc.handlePanic(c)
 	c.Next()
 }

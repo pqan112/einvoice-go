@@ -23,6 +23,40 @@ Run it on your own diff before you report done. Fix every hit.
 5. **Abstractions.** Delete a wrapper, interface, option or type that has one caller and no boundary reason. No "for later". If two shapes work, write the one a reader understands in one pass.
 6. **Comments.** Keep the why; delete comments that restate the code. A known shortcut gets `shortcut: <limit>, <when to upgrade>`.
 7. **Errors and context.** Do not drop error handling or `ctx` while simplifying. Wrapping stays `%w`.
-8. **Dead code.** Remove what your change made unused (helpers, imports, params, old comments that now lie).
+8. **Hidden Go magic.** A reader new to Go must not have to guess. Every spot in the "Go magic list" below gets a one-line comment saying what happens there. If one line is not enough, add the term to the docs `Thuật ngữ` and link it from the comment.
+9. **Plain names and shapes.** No variable that shadows an imported package or a builtin (`url := ...` next to the `url` package, `len`, `new`). No named return values (use `var total int64` and a normal `return`), unless two results of the same type need names in the doc. No `_ =` without a comment saying why the error may be ignored. No `any` or generics unless they remove real duplication, and then comment them.
+10. **Newcomer read.** Before you report done, read every new or changed function top to bottom as someone who does not know the repo. A line you had to think about twice: rewrite it plainer (named variables, one step per line). If it cannot be plainer, add a comment and a docs entry. Then run the grep sweep below on the changed files.
+11. **Dead code.** Remove what your change made unused (helpers, imports, params, old comments that now lie).
+
+## Go magic list (comment each use)
+
+| Magic | What the comment says |
+| ----- | --------------------- |
+| Embedded struct (field without a name) | fields and methods are promoted, so `cfg.GinMode()` means `cfg.Base.GinMode()` |
+| Interface satisfied without `implements` | which interface, which method makes it match |
+| Method receiver `(c *Client)` | pointer or value, and why (shared state, or the method changes it) |
+| Method value `return rl.handle` | it is a function that remembers the receiver |
+| Struct type conversion `Client(req.Client)` | same fields, tags are ignored, Go copies the value |
+| Type assertion `x.(*T)` | what the value really is |
+| Closure (func literal) | what it captures |
+| `defer` | when it runs, and what it protects |
+| Goroutine, channel, `select` | who owns it, how it stops, what `select` waits for |
+| Pointer parameter `inv *Invoice` | the callee changes the caller's value (or the struct is big) |
+| Generics `[T any]` | what T is at the call site |
+| `%w` in `fmt.Errorf` | what `errors.Is/As` can now find |
+| Context `ctx` passed down | what cancels it |
+
+## Grep sweep (changed files)
+
+Search the diff for each pattern; every hit has a comment above it or is rewritten plainer:
+```text
+\) \w+\(.*\) {        method receivers
+return \w+\.\w+$       method values
+\.\(\*?\w+\)          type assertions
+^\s+defer             defer
+\bgo (func|\w+\()     goroutines
+<-                    channels
+\[\w+ any\]           generics
+```
 
 Ask for clarification only if the simplification goal is unclear.

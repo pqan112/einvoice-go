@@ -55,9 +55,12 @@ func New(baseURL *url.URL, httpClient *http.Client) *Client {
 }
 
 // GetInvoice fetches one invoice by id.
+// "(c *Client)" before the name is the receiver: it makes GetInvoice a method of Client,
+// although Go declares methods outside the struct. c holds the invoice URL and the HTTP client.
 func (c *Client) GetInvoice(ctx context.Context, id string) (Invoice, error) {
-	url := c.invoicesURL.JoinPath(url.PathEscape(id))
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url.String(), nil)
+	// PathEscape keeps an id such as "a/b" inside one path segment.
+	invoiceURL := c.invoicesURL.JoinPath(url.PathEscape(id))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, invoiceURL.String(), nil)
 	if err != nil {
 		return Invoice{}, fmt.Errorf("invoiceapi: build request for invoice %s: %w", id, err)
 	}
@@ -66,8 +69,10 @@ func (c *Client) GetInvoice(ctx context.Context, id string) (Invoice, error) {
 	if err != nil {
 		return Invoice{}, fmt.Errorf("invoiceapi: get invoice %s: %w", id, err)
 	}
+	// defer runs when GetInvoice returns; the body must be closed to give the connection back to the pool.
 	defer func() { _ = resp.Body.Close() }()
 
+	// Decode before the status check: an error answer also has an envelope, and its message is what we repeat.
 	var envelope dto.Response[Invoice]
 	decodeErr := json.NewDecoder(resp.Body).Decode(&envelope)
 	if resp.StatusCode != http.StatusOK {

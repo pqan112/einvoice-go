@@ -1,26 +1,29 @@
-// Package docs embeds the OpenAPI spec of this service and serves its docs routes.
+// Package docs embeds the OpenAPI specs of the platform and serves the docs routes.
+// bff is the only service with docs: invoice (and later product, ...) only own their spec file, kept here.
 package docs
 
 import (
 	_ "embed"
-	"net/http"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/pqan/einvoice/libs/openapi"
 )
 
-// Spec is the hand-written openapi.yaml, compiled into the binary.
+// Spec is the hand-written openapi.yaml of bff, compiled into the binary.
 //
 //go:embed openapi.yaml
 var Spec []byte
 
-// Register adds the bff docs under prefix, plus the invoice spec forwarded through invoiceProxy.
-// The browser only reaches bff (in Docker invoice is private, and a call to another port needs CORS),
-// so /<prefix>/docs/invoice/openapi.yaml reaches invoice as /openapi.yaml.
-func Register(r gin.IRoutes, prefix string, invoiceProxy http.Handler) {
+// InvoiceSpec is the spec of the invoice service. Its servers entry (../..) is relative to the URL below.
+//
+//go:embed invoice.openapi.yaml
+var InvoiceSpec []byte
+
+// Register adds the bff Swagger UI under prefix; the dropdown also lists the invoice spec.
+func Register(r gin.IRoutes, prefix string) {
 	invoiceDocs := prefix + "/docs/invoice"
+	openapi.RegisterSpec(r, invoiceDocs, InvoiceSpec)
 	invoiceLink := openapi.Link{Name: "eInvoice invoice API", URL: invoiceDocs + "/openapi.yaml"}
 	openapi.Register(r, prefix, "eInvoice bff API", Spec, invoiceLink)
-	r.GET(invoiceDocs+"/openapi.yaml", gin.WrapH(http.StripPrefix(invoiceDocs, invoiceProxy)))
 }

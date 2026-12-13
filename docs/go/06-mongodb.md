@@ -104,3 +104,34 @@ Quan sát: `make up`, chạy invoice + bff; Swagger chỉ ở bff: `http://local
 
 - Đổi `MONGO_TIMEOUT=500ms`, tắt Mongo, đo thời gian thoát.
 - Sai mật khẩu trong URI: lỗi nào hiện ra ở bước ping?
+
+### Q: `EnsureIndexes` để làm gì, và nên index field nào? (câu hỏi của bạn trong buổi học)
+
+`EnsureIndexes` (`services/invoice/.../repo.go`) chạy lúc khởi động và tạo index `status`. Chạy lại nhiều lần vẫn an toàn vì cùng một spec thì Mongo bỏ qua. Index làm query lọc/sắp xếp theo field đó nhanh hơn, nhưng mỗi index làm ghi chậm hơn và tốn RAM. Quy tắc: chỉ index field xuất hiện trong filter hoặc sort của query thường xuyên. Index `status` giữ lại, sẽ dùng khi có list/filter (commit 20b).
+
+### Cách xem và drop index
+
+**MongoDB** (trong `mongosh`):
+
+```js
+db.invoice.getIndexes()          // xem tên index, ví dụ "status_1" (tên mặc định = field_hướng)
+db.invoice.dropIndex("status_1") // drop một index theo tên
+db.invoice.dropIndexes()         // drop tất cả, trừ _id
+```
+
+Trong Go driver: `coll.Indexes().DropOne(ctx, "status_1")`. Lưu ý: nếu `EnsureIndexes` còn index đó thì lần khởi động sau service **tạo lại**. Muốn bỏ hẳn thì xóa khỏi code trước, rồi mới drop trong Mongo.
+
+**PostgreSQL** (trong `psql`; áp dụng từ commit 22):
+
+```sql
+\di                                      -- liệt kê index
+DROP INDEX idx_product_sku;             -- lỗi nếu không tồn tại
+DROP INDEX IF EXISTS idx_product_sku;
+DROP INDEX CONCURRENTLY IF EXISTS idx_product_sku; -- không khóa bảng, không chạy được trong transaction
+```
+
+Với Postgres không drop tay: viết một file migration goose (`-- +goose Up` / `-- +goose Down`) để mọi môi trường đổi giống nhau. `DROP INDEX CONCURRENTLY` cần thêm dòng `-- +goose NO TRANSACTION` ở đầu file (nên kiểm tra lại với tài liệu goose lúc làm commit 22).
+
+### Q: `ProductID` nên validate kiểu gì? (câu hỏi của bạn trong buổi học)
+
+Theo nơi lưu `id`: document Mongo thì `id` là **ObjectID** (24 ký tự hex, kiểm tra bằng `bson.ObjectIDFromHex`); bảng Postgres thì `id` là **uuid** (`binding:"uuid"`). Product nằm ở Postgres (NestJS `BaseEntity` dùng uuid v7), nên `productId` của invoice phải là uuid, không phải ObjectID. Còn `GET /invoices/:id` dùng id của invoice (Mongo) nên là ObjectID. Việc siết validate nằm ở commit 20g.

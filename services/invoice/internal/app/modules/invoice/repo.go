@@ -63,6 +63,7 @@ func (r *repo) EnsureIndexes(ctx context.Context) error {
 }
 
 // Insert sets the id and both timestamps, then stores inv.
+// inv is a pointer so the caller sees the id and timestamps that Insert filled in.
 func (r *repo) Insert(ctx context.Context, inv *Invoice) error {
 	// Mongo stores milliseconds; truncating keeps the POST response equal to a later GET.
 	now := time.Now().UTC().Truncate(time.Millisecond)
@@ -84,6 +85,7 @@ func (r *repo) FindByID(ctx context.Context, id string) (Invoice, error) {
 	}
 
 	var inv Invoice
+	// bson.M{"_id": oid} is the filter "_id equals oid"; Decode(&inv) fills inv from the found document.
 	err = r.coll.FindOne(ctx, bson.M{"_id": oid}).Decode(&inv)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return Invoice{}, fmt.Errorf("invoice %s: %w", id, apperr.ErrNotFound)

@@ -13,6 +13,7 @@ import (
 const ProcessIDHeader = "X-Process-Id"
 
 // ctxKey is private so no other package can read or overwrite the value by accident.
+// struct{} has no fields: the type is only a unique name for the context key.
 type ctxKey struct{}
 
 // ProcessID gives every request a process ID: it reuses a valid incoming X-Process-Id

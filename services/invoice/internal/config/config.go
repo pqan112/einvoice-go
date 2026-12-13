@@ -8,6 +8,7 @@ import (
 
 // Config is the typed view of the environment: the shared Base plus the invoice port.
 type Config struct {
+	// Embedded without a field name: Base fields and methods (GinMode, SlogLevel) are promoted to Config.
 	sharedconfig.Base
 	Port  int `env:"PORT" envDefault:"8081" validate:"min=1,max=65535"`
 	Mongo mongodb.Config

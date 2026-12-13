@@ -13,14 +13,15 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// Base is embedded in each service Config.
+// Base is embedded in each service Config: the service struct lists `sharedconfig.Base` without a field name.
+// Go then promotes the fields and methods of Base to the service Config, so cfg.AppName and cfg.GinMode() work
+// (cfg.Base.GinMode() is the long form of the same call).
 // Tags: `env` = variable name, `envDefault` = value when unset, `validate` = rule checked after parsing.
 // `required` only checks that the variable is set; `notEmpty` also rejects APP_NAME="".
 type Base struct {
 	AppName         string        `env:"APP_NAME,required,notEmpty"`
 	LogLevel        string        `env:"LOG_LEVEL"        envDefault:"info" validate:"oneof=debug info warn error"`
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"  validate:"min=1s"`
-	DocsEnabled     bool          `env:"DOCS_ENABLED"     envDefault:"true"`
 }
 
 // Load reads envFile if it exists, then parses and validates the environment into T.

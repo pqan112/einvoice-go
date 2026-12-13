@@ -15,6 +15,7 @@ type requestLogger struct {
 // It never logs the body or the query string. Register it after ProcessID so the ID is already set.
 func RequestLog(logger *slog.Logger) gin.HandlerFunc {
 	rl := requestLogger{logger: logger}
+	// rl.handle without () is a method value: a function that remembers rl, so Gin can call it later.
 	return rl.handle
 }
 

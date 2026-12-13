@@ -26,6 +26,7 @@ func newService(repo invoiceRepo, logger *slog.Logger) *service {
 // Create builds the invoice, computes every amount on the server and stores it as "created".
 func (s *service) Create(ctx context.Context, req CreateInvoiceRequest) (Invoice, error) {
 	items, totalAmount, vatAmount := s.buildItems(ctx, req.Items)
+	// Client(req.Client) is a type conversion: both structs have the same fields, so Go copies one into the other.
 	client := Client(req.Client)
 
 	inv := Invoice{
@@ -42,8 +43,9 @@ func (s *service) Create(ctx context.Context, req CreateInvoiceRequest) (Invoice
 }
 
 // buildItems computes each line total and the invoice totals; the client total is never trusted.
-func (s *service) buildItems(ctx context.Context, reqItems []ItemRequest) (items []Item, totalAmount, vatAmount int64) {
-	items = make([]Item, 0, len(reqItems))
+func (s *service) buildItems(ctx context.Context, reqItems []ItemRequest) ([]Item, int64, int64) {
+	items := make([]Item, 0, len(reqItems))
+	var totalAmount, vatAmount int64
 	for _, in := range reqItems {
 		// TODO(commit 22): validate that productId exists (call the product service); NestJS skips this check.
 		total := in.UnitPrice * in.Quantity

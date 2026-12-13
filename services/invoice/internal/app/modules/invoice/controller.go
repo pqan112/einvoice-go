@@ -32,6 +32,7 @@ func newController(service invoiceService, logger *slog.Logger) *Controller {
 func (ctl *Controller) create(c *gin.Context) {
 	var req CreateInvoiceRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
+		// Two %w wrap both errors: errors.Is(bindErr, apperr.ErrInvalid) is true and the validator text stays in the message.
 		bindErr := fmt.Errorf("%w: %w", apperr.ErrInvalid, err)
 		filters.WriteError(c, ctl.logger, bindErr)
 		return

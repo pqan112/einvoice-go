@@ -938,3 +938,14 @@ Chính xác hơn: không chỉ timer hoặc goroutine, mà mọi tài nguyên h�
 Trong `main`, process thoát thì OS dọn hết, nên quên `defer stop()` ít khi gây hại ngay. Vẫn nên viết vì: hàm đó có thể bị gọi lại trong test, và `stop` còn trả hành vi mặc định của signal (Ctrl+C lại thoát ngay), xem doc ở mục 2.
 
 Thuật ngữ: **context leak** = context con (và timer của nó) không được huỷ nên nằm lại trong bộ nhớ tới khi context cha chết. Giống mở vòi nước mà không khoá, nước vẫn chảy dù không ai dùng.
+
+### Q: `http.StripPrefix(prefix, h Handler)` nhận `Handler` nhưng ta truyền `*httputil.ReverseProxy`, sao được? (câu hỏi của bạn trong buổi học)
+
+`http.Handler` là **interface** chỉ có một method: `ServeHTTP(w http.ResponseWriter, r *http.Request)`. Trong Go, kiểu nào có method đúng tên và chữ ký đó thì **tự động** thỏa interface, không cần từ khóa `implements` như Java hay Spring. `*httputil.ReverseProxy` có `ServeHTTP`, nên truyền được. Chỗ dùng: `services/bff/internal/app/app.go`.
+
+### Q: `api.GET` và `api.Any` là gì? (câu hỏi của bạn trong buổi học)
+
+`api := engine.Group("/api")` tạo một **nhóm route**: mọi route thêm vào `api` tự có prefix `/api`.
+
+- `api.GET("/invoices/:id", h)`: chỉ method GET.
+- `api.Any("/invoices", h)`: mọi method (GET, POST, PUT, DELETE...). Dùng cho đường proxy vì bff không cần biết method, chỉ chuyển tiếp.

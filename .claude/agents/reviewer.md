@@ -23,7 +23,7 @@ Report only real problems:
 - the diff does not match the plan or a chat decision (missing step, scope creep, plan item changed without a reason);
 - a bug, wrong or deprecated library API, leaked goroutine, ignored error, missing context or timeout, or a broken rule in `.claude/rules/`;
 - a secret or personal data in the diff;
-- a violation of `code-simplifier` checklist items 1–4 (nested functions or `f(a)(b)`, many steps in one line, deep indentation, multi-job function): the user reads every line.
+- a violation of `code-simplifier` checklist items 1–4 (nested functions or `f(a)(b)`, many steps in one line, deep indentation, multi-job function) or items 8–9 (a "Go magic list" spot with no one-line comment, a variable shadowing a package or builtin, named returns): the user reads every line and learns Go from it.
 
 Skip formatting (gofumpt and golangci-lint cover it), personal taste, and missing unit tests (postponed to commit 53). No findings is a valid result: do not invent any.
 

@@ -25,10 +25,12 @@ type Config struct {
 // New returns a client with its own Transport cloned from the default one.
 // A reverse proxy should reuse client.Transport but not client.Timeout, which would cut streamed bodies.
 func New(cfg Config, logger *slog.Logger) *http.Client {
+	// DefaultTransport is typed as the RoundTripper interface; .(*http.Transport) says "it is really a *Transport" so Clone is available.
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	dialer := &net.Dialer{Timeout: cfg.DialTimeout, KeepAlive: 30 * time.Second}
 	transport.DialContext = dialer.DialContext
 	transport.MaxIdleConnsPerHost = cfg.MaxIdleConnsPerHost
+	// Each layer wraps the next one. A request goes: logging -> process ID header -> real transport.
 	withProcessID := &processIDTransport{next: transport}
 	withLogging := &loggingTransport{next: withProcessID, logger: logger}
 	return &http.Client{Transport: withLogging, Timeout: cfg.Timeout}

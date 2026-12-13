@@ -66,6 +66,7 @@ func main() {
 		errCh <- srv.ListenAndServe()
 	}()
 
+	// select blocks until one case happens: the server stopped by itself (errCh) or a signal came (ctx.Done()).
 	select {
 	case err := <-errCh:
 		if !errors.Is(err, http.ErrServerClosed) {

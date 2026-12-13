@@ -127,3 +127,14 @@ Proxy dùng chung `client.Transport` nên lời gọi qua proxy cũng được l
 ## Exercises
 
 - Thêm map 404 của invoice thành `apperr.ErrNotFound` trong `GetInvoice`.
+
+### Q: `client.GetInvoice(...)` ở đâu ra khi struct `Client` chỉ có hai field? (câu hỏi của bạn trong buổi học)
+
+Go khai báo method **bên ngoài** struct, bằng receiver: `func (c *Client) GetInvoice(...)` (`libs/invoiceapi/invoiceapi.go`). Phần `(c *Client)` trước tên hàm biến `GetInvoice` thành method của `Client`; `c` là con trỏ tới client, qua đó method dùng `c.invoicesURL` và `c.httpClient`.
+
+### Q: `GET /api/invoices/:id` đi qua typed client, sao không cho qua proxy luôn? (câu hỏi của bạn trong buổi học)
+
+- **Proxy** chỉ chuyển tiếp byte nguyên vẹn: bff không đọc, không đổi, không dùng được dữ liệu. Đơn giản nhất khi bff chỉ là cổng.
+- **Typed client** giải mã response thành struct `Invoice`, nên code bff dùng được dữ liệu: kiểm tra status, gộp nhiều service, đổi dạng response, ánh xạ lỗi sang 404/400.
+
+Hiện tại handler này chưa làm gì thêm ngoài chuyển tiếp, nên proxy là đủ về mặt chức năng. Nó dùng typed client vì commit 14 dạy cách gọi service-to-service có kiểu (bản NestJS là TCP client). Typed client cũng sẽ cần ở các luồng bff tự gọi invoice (ví dụ webhook Stripe đặt `PAID`). Nếu chỉ cần pass-through, chuyển route này sang proxy là hợp lý.

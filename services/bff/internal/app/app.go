@@ -33,18 +33,27 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	health.Register(engine)
 
 	if cfg.DocsEnabled {
-		docsmodule.Register(engine, APIPrefix, invoiceProxy)
+		docsmodule.Register(engine, APIPrefix)
 	}
 
 	api := engine.Group(APIPrefix)
 	invoiceClient := invoiceapi.New(cfg.InvoiceURL, client)
 	api.GET("/invoices/:id", invoicemodule.GetInvoice(invoiceClient, logger))
 
-	// /api/invoices and /api/invoices/... reach invoice as /invoices and /invoices/...
-	stripped := serve(http.StripPrefix(APIPrefix, invoiceProxy))
+	// Step 1: remove "/api" from the path, so /api/invoices/1 reaches invoice as /invoices/1.
+	// http.StripPrefix wants an http.Handler: an interface with one method, ServeHTTP(w, r).
+	// invoiceProxy (*httputil.ReverseProxy) has that method, so Go accepts it without "implements".
+	stripHandler := http.StripPrefix(APIPrefix, invoiceProxy)
+
+	// Step 2: Gin routes are func(*gin.Context), so wrap the net/http handler into one.
+	stripped := serve(stripHandler)
+
+	// Step 3: register it. api is the route group "/api" (prefix added to every route of the group).
+	// api.GET matches only GET; api.Any matches every method (POST, PUT, DELETE, ...).
 	api.Any("/invoices", stripped)
 
 	// A wildcard route "/invoices/*path" next to "/invoices/:id" makes Gin panic, so deeper paths come through NoRoute.
+	// NoRoute takes a function that Gin calls for every request that matched no route.
 	engine.NoRoute(func(c *gin.Context) {
 		if !strings.HasPrefix(c.Request.URL.Path, APIPrefix+"/invoices/") {
 			http.NotFound(c.Writer, c.Request)
@@ -58,7 +67,8 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	return engine
 }
 
-// serve adapts a net/http handler (the reverse proxy) to a Gin route.
+// serve adapts a net/http handler (the reverse proxy) to a Gin route:
+// Gin routes are func(*gin.Context), so we wrap h in one that passes on the plain ResponseWriter and Request.
 func serve(h http.Handler) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		h.ServeHTTP(c.Writer, c.Request)

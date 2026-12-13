@@ -10,6 +10,7 @@ import (
 )
 
 // Response is the envelope every successful API response uses (NestJS ResponseDto).
+// [T any] is a generic type parameter: Response[Invoice] is the same struct with Data typed as Invoice.
 type Response[T any] struct {
 	Message    string `json:"message"`
 	StatusCode int    `json:"statusCode"`
@@ -26,6 +27,7 @@ func Write(w http.ResponseWriter, status int, body any) {
 }
 
 // WriteJSON wraps data in a Response and writes it with the given status.
+// Go infers T from data, so callers write dto.WriteJSON(c, status, inv) without naming the type.
 func WriteJSON[T any](c *gin.Context, status int, data T) {
 	Write(c.Writer, status, Response[T]{
 		Message:    http.StatusText(status),

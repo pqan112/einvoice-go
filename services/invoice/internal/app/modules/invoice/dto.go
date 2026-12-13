@@ -30,9 +30,11 @@ type ItemRequest struct {
 func toResponse(inv Invoice) invoiceapi.Invoice {
 	items := make([]invoiceapi.Item, 0, len(inv.Items))
 	for _, item := range inv.Items {
+		// Type conversion: Item (bson tags) and invoiceapi.Item (json tags) have the same fields; tags are ignored.
 		items = append(items, invoiceapi.Item(item))
 	}
 
+	// Same kind of conversion as the items above.
 	client := invoiceapi.ClientInfo(inv.Client)
 	return invoiceapi.Invoice{
 		ID:          inv.ID.Hex(),

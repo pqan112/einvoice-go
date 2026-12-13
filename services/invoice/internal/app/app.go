@@ -13,8 +13,6 @@ import (
 	"github.com/pqan/einvoice/libs/filters"
 	"github.com/pqan/einvoice/libs/health"
 	"github.com/pqan/einvoice/libs/middlewares"
-	"github.com/pqan/einvoice/libs/openapi"
-	docsmodule "github.com/pqan/einvoice/services/invoice/internal/app/modules/docs"
 	invoicemodule "github.com/pqan/einvoice/services/invoice/internal/app/modules/invoice"
 	"github.com/pqan/einvoice/services/invoice/internal/config"
 )
@@ -26,10 +24,6 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger, db *mongo.
 	// Order matters: ProcessID first, RequestLog next (sees the ID), Recover innermost so a panic still gets a logged 500.
 	engine.Use(middlewares.ProcessID(), middlewares.RequestLog(logger), filters.Recover(logger))
 	health.Register(engine)
-	if cfg.DocsEnabled {
-		// Only the raw spec: the one Swagger UI page lives in bff.
-		openapi.RegisterSpec(engine, "", docsmodule.Spec)
-	}
 
 	invoiceHandler, err := invoicemodule.New(ctx, db, logger)
 	if err != nil {
