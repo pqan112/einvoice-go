@@ -33,16 +33,6 @@ func ProcessID() gin.HandlerFunc {
 	}
 }
 
-// ProcessIDFor returns the request's process ID. Code outside the Gin engine (RequestLog, Recover) holds
-// the original request, whose context has no ID, so it falls back to the response header.
-// shortcut: temporary bridge, delete it in 18f/18g when those middleware move into Gin.
-func ProcessIDFor(w http.ResponseWriter, r *http.Request) string {
-	if id := ProcessIDFrom(r.Context()); id != "" {
-		return id
-	}
-	return w.Header().Get(ProcessIDHeader)
-}
-
 // WithProcessID returns a copy of ctx that carries the process ID; read it back with ProcessIDFrom.
 func WithProcessID(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, ctxKey{}, id)

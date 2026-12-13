@@ -4,12 +4,15 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 18e (xong, chờ commit; 18a–18d cũng chờ commit).
-- **Commit tiếp theo:** 18f (RequestLog thành Gin middleware). Gin tách 18a–18g; commit 20 viết layered ngay (20a gộp vào 20).
+- **Commit đang làm:** 18f gộp 18g (xong, chờ commit).
+- **Commit tiếp theo:** 19 (MongoDB driver). Gin tách 18a–18f (18f đã gộp 18g); commit 20 viết layered ngay (20a gộp vào 20).
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 18f (gộp 18g): `engine.Use(ProcessID, RequestLog, Recover)`, `Recover` tự viết (không `gin.Recovery`, nó nuốt `ErrAbortHandler`) và bỏ ghi 500 khi `c.Writer.Written()`; helper `WriteJSON/WriteError` nhận `*gin.Context`, `filters.Write(w,r)` giữ net/http cho proxy; Gin mode từ `LOG_LEVEL`; middleware dạng struct + method value, không lồng hàm. Tag: einvoice-go, decision.
+- [pitfall] Commit 18f: `recover()` chỉ hoạt động khi gọi trực tiếp từ hàm bị `defer`; `c.Writer.Size()` là -1 khi chưa ghi. Tag: einvoice-go, pitfall.
 
 - [decision] Commit 18e: `ProcessID()` là `gin.HandlerFunc` qua `engine.Use`, ID vẫn ở request context (không `c.Set`); docs bff tách thành `docsmodule.Register`. Tag: einvoice-go, decision.
 - [pitfall] Commit 18e: `c.Request = WithContext` tạo request mới nên `RequestLog`/`Recover` ngoài engine mất process ID; cầu nối `ProcessIDFor` đọc header response, xóa ở 18f/18g. Tag: einvoice-go, pitfall.
@@ -105,8 +108,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 18c | xong, chờ commit | [commit-18c](lessons/commit-18c-gin-health-docs.md), [go/04](go/04-web-layer.md) |
 | 18d | xong, chờ commit (chưa curl thật) | [commit-18d](lessons/commit-18d-gin-invoice-routes.md), [go/04](go/04-web-layer.md) |
 | 18e | xong, chờ commit | [commit-18e](lessons/commit-18e-gin-processid.md), [go/04](go/04-web-layer.md) |
-| 18f | chưa làm | RequestLog middleware |
-| 18g | chưa làm | Recover + response helper |
+| 18f | xong, chờ commit (đã gộp 18g) | [commit-18f](lessons/commit-18f-gin-requestlog-recover.md), [go/04](go/04-web-layer.md) |
 | 19 | chưa làm |  |
 | 20 | chưa làm |  |
 | 20a | bỏ | gộp vào 20: tách handler / service / repository ngay từ đầu, theo cấu trúc module NestJS |
@@ -193,3 +195,4 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - Commit 03: bạn tự chạy thử `go tool air` (sửa `main.go`, lưu, xem build lại) và `bin/invoice.exe` + Ctrl+C (xem log `shutting down`, `stopped`); coder chưa kiểm chứng được hai việc này.
 - 2026-12-13 — **Commit 18d:** route invoice và proxy bff chuyển sang Gin (group `/api`, `:id`, `NoRoute` cho path sâu), xóa ServeMux khỏi cả hai service. Chưa curl thật. Docs go/04 + lesson 18d.
 - 2026-12-13 — **Commit 18e:** ProcessID thành Gin middleware (`engine.Use`), cầu nối `ProcessIDFor` cho RequestLog/Recover, tách `docsmodule.Register` khỏi bff `app.go`. Đã curl thật. Docs go/04 + lesson 18e.
+- 2026-12-13 — **Commit 18f (gộp 18g):** RequestLog và Recover thành Gin middleware, helper nhận `*gin.Context`, Gin mode từ `LOG_LEVEL`, xóa `ProcessIDFor` và `statusRecorder`. Đã curl thật kể cả panic. Docs go/04 + lesson 18f.

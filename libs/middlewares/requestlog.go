@@ -2,69 +2,44 @@ package middlewares
 
 import (
 	"log/slog"
-	"net/http"
 	"time"
+
+	"github.com/gin-gonic/gin"
 )
 
-// statusRecorder remembers the status and size of a response, which http.ResponseWriter does not expose.
-type statusRecorder struct {
-	http.ResponseWriter
-
-	status      int
-	bytes       int
-	wroteHeader bool
-}
-
-func (s *statusRecorder) WriteHeader(code int) {
-	if !s.wroteHeader {
-		s.status = code
-		s.wroteHeader = true
-	}
-	s.ResponseWriter.WriteHeader(code)
-}
-
-func (s *statusRecorder) Write(b []byte) (int, error) {
-	s.wroteHeader = true
-	n, err := s.ResponseWriter.Write(b)
-	s.bytes += n
-	return n, err
-}
-
-// Unwrap lets http.ResponseController (used by httputil.ReverseProxy to flush) reach the real writer.
-func (s *statusRecorder) Unwrap() http.ResponseWriter {
-	return s.ResponseWriter
-}
-
-// requestLogHandler wraps next and logs one line after each request.
-type requestLogHandler struct {
-	next   http.Handler
+type requestLogger struct {
 	logger *slog.Logger
 }
 
 // RequestLog writes one line per request after it finished: method, path, status, bytes, duration, process ID.
-// It never logs the body or the query string.
-func RequestLog(logger *slog.Logger, next http.Handler) http.Handler {
-	return &requestLogHandler{next: next, logger: logger}
+// It never logs the body or the query string. Register it after ProcessID so the ID is already set.
+func RequestLog(logger *slog.Logger) gin.HandlerFunc {
+	rl := requestLogger{logger: logger}
+	return rl.handle
 }
 
-func (h *requestLogHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (rl requestLogger) handle(c *gin.Context) {
 	start := time.Now()
-	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-	h.next.ServeHTTP(rec, r)
+	c.Next()
 
+	status := c.Writer.Status()
 	level := slog.LevelInfo
 	switch {
-	case rec.status >= http.StatusInternalServerError:
+	case status >= 500:
 		level = slog.LevelError
-	case rec.status >= http.StatusBadRequest:
+	case status >= 400:
 		level = slog.LevelWarn
 	}
-	h.logger.Log(r.Context(), level, "http request",
-		"process_id", ProcessIDFor(rec, r),
-		"method", r.Method,
-		"path", r.URL.Path,
-		"status", rec.status,
-		"bytes", rec.bytes,
+
+	// Size is -1 when the handler wrote nothing.
+	bytes := max(c.Writer.Size(), 0)
+
+	rl.logger.Log(c.Request.Context(), level, "http request",
+		"process_id", ProcessIDFrom(c.Request.Context()),
+		"method", c.Request.Method,
+		"path", c.Request.URL.Path,
+		"status", status,
+		"bytes", bytes,
 		"duration", time.Since(start),
 	)
 }

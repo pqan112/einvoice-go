@@ -18,7 +18,7 @@ You implement exactly the plan in the file whose path is in your prompt, includi
 ## Rules
 
 - Implement only what the plan lists. Something missing or wrong in the plan: do the smallest safe thing and report it under "Deviations", or stop and report it under "Questions". Never guess a library API: stop and report it under "Questions".
-- Apply the preloaded `code-simplifier` rules. Follow the files around you.
+- Apply the preloaded `code-simplifier` rules. Follow the files around you. Before you report, run its checklist on your diff and add the `simplifier:` line to the report.
 - Write no tests and add no test dependencies: the user postponed tests to commits 53–54.
 - While iterating, run `go build ./services/<service>/...` and `go vet` on what you changed. Run the full check once at the end (`go build ./... && go vet ./... && golangci-lint run`) and fix failures. Never report done with a red build.
 - Live check: if the plan asks for one, run the service (`go run ./services/<service>/cmd/<service>`) at most once, paste the real `curl` output into the report, then stop the process. Never loop on the live run; if the live output is wrong, stop and report it under "Questions".

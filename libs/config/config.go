@@ -44,6 +44,14 @@ func Load[T any](envFile string) (T, error) {
 	return cfg, nil
 }
 
+// GinMode returns "debug" only when LOG_LEVEL=debug, otherwise "release" (no route table or warnings on start).
+func (b Base) GinMode() string {
+	if b.LogLevel == "debug" {
+		return "debug"
+	}
+	return "release"
+}
+
 // SlogLevel converts LogLevel (already validated) to a slog level.
 func (b Base) SlogLevel() slog.Level {
 	switch b.LogLevel {

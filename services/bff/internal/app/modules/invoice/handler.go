@@ -16,9 +16,9 @@ func GetInvoice(client *invoiceapi.Client, logger *slog.Logger) gin.HandlerFunc 
 	return func(c *gin.Context) {
 		inv, err := client.GetInvoice(c.Request.Context(), c.Param("id"))
 		if err != nil {
-			filters.WriteError(c.Writer, c.Request, logger, err)
+			filters.WriteError(c, logger, err)
 			return
 		}
-		dto.WriteJSON(c.Writer, c.Request, http.StatusOK, inv)
+		dto.WriteJSON(c, http.StatusOK, inv)
 	}
 }

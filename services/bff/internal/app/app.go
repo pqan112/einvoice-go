@@ -26,8 +26,10 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	client := httpclient.New(cfg.HTTPClient, logger)
 	invoiceProxy := invoicemodule.New(cfg.InvoiceURL, client.Transport, logger)
 
+	gin.SetMode(cfg.GinMode())
 	engine := gin.New()
-	engine.Use(middlewares.ProcessID())
+	// Order matters: ProcessID first, RequestLog next (sees the ID), Recover innermost so a panic still gets a logged 500.
+	engine.Use(middlewares.ProcessID(), middlewares.RequestLog(logger), filters.Recover(logger))
 	health.Register(engine)
 
 	if cfg.DocsEnabled {
@@ -53,12 +55,7 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 		stripped(c)
 	})
 
-	// ProcessID runs inside the engine (engine.Use). Recover and RequestLog still wrap it until 18f/18g.
-	// Recover sits inside RequestLog, so a panic becomes a 500 that is still logged.
-	var handler http.Handler = engine
-	handler = filters.Recover(logger, handler)
-	handler = middlewares.RequestLog(logger, handler)
-	return handler
+	return engine
 }
 
 // serve adapts a net/http handler (the reverse proxy) to a Gin route.

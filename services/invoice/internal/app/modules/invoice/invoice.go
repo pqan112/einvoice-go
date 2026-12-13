@@ -15,6 +15,6 @@ func Register(r gin.IRoutes) {
 	// Stub like NestJS @MessagePattern('get_invoice'); the real lookup comes with the Mongo commit.
 	r.GET("/invoices/:id", func(c *gin.Context) {
 		id := c.Param("id")
-		dto.WriteJSON(c.Writer, c.Request, http.StatusOK, invoiceapi.Invoice{ID: id, Data: "Invoice data: " + id})
+		dto.WriteJSON(c, http.StatusOK, invoiceapi.Invoice{ID: id, Data: "Invoice data: " + id})
 	})
 }

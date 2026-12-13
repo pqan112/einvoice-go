@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/pqan/einvoice/libs/middlewares"
 )
 
@@ -24,11 +26,11 @@ func Write(w http.ResponseWriter, status int, body any) {
 }
 
 // WriteJSON wraps data in a Response and writes it with the given status.
-func WriteJSON[T any](w http.ResponseWriter, r *http.Request, status int, data T) {
-	Write(w, status, Response[T]{
+func WriteJSON[T any](c *gin.Context, status int, data T) {
+	Write(c.Writer, status, Response[T]{
 		Message:    http.StatusText(status),
 		StatusCode: status,
-		ProcessID:  middlewares.ProcessIDFrom(r.Context()),
+		ProcessID:  middlewares.ProcessIDFrom(c.Request.Context()),
 		Data:       data,
 	})
 }

@@ -8,7 +8,7 @@ paths:
 
 # Coding rules (Go)
 
-- Read the `code-simplifier` skill before writing or refactoring code. Follow the existing structure and conventions; prefer simple code over new abstractions or layers.
+- Read the `code-simplifier` skill before writing or refactoring code, and run its checklist on your own diff before you report done (also on the light path, where no reviewer runs). Follow the existing structure and conventions; prefer simple code over new abstractions or layers.
 
 - Standard library first (web: `net/http` + `ServeMux` until commit 18b, then Gin; keep handlers thin, logic in services, no `http` types in services, so the migration stays small). Every new dependency: say why in the commit-start plan; no dependency for a few lines.
 - Accept interfaces, return structs. Define an interface in the package that **uses** it, small (1–3 methods). No interface "for later" and no interface with one implementation unless a test or a boundary needs it.

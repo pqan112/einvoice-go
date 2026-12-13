@@ -18,8 +18,10 @@ import (
 
 // New returns the handler of the whole service.
 func New(cfg config.Config, logger *slog.Logger) http.Handler {
+	gin.SetMode(cfg.GinMode())
 	engine := gin.New()
-	engine.Use(middlewares.ProcessID())
+	// Order matters: ProcessID first, RequestLog next (sees the ID), Recover innermost so a panic still gets a logged 500.
+	engine.Use(middlewares.ProcessID(), middlewares.RequestLog(logger), filters.Recover(logger))
 	health.Register(engine)
 	if cfg.DocsEnabled {
 		openapi.Register(engine, "", "eInvoice invoice API", docsmodule.Spec)
@@ -27,10 +29,5 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 
 	invoicemodule.Register(engine)
 
-	// ProcessID runs inside the engine (engine.Use). Recover and RequestLog still wrap it until 18f/18g.
-	// Recover sits inside RequestLog, so a panic becomes a 500 that is still logged.
-	var handler http.Handler = engine
-	handler = filters.Recover(logger, handler)
-	handler = middlewares.RequestLog(logger, handler)
-	return handler
+	return engine
 }

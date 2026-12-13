@@ -26,7 +26,7 @@ Report only real problems:
 - bug, wrong or deprecated library API, leaked goroutine, ignored error, missing context or timeout, broken rule in `.claude/rules/`;
 - secret or personal data in the diff.
 
-Skip style and formatting (gofumpt and golangci-lint cover it) and personal taste. Skip missing tests: the user postponed them to commits 53–54. No findings is a valid result: do not invent any.
+Also report a violation of the `code-simplifier` checklist items 1–4 (nested functions or `f(a)(b)`, many steps in one line, deep indentation, multi-job function) as a finding: the user reads every line. Skip formatting (gofumpt and golangci-lint cover it) and personal taste. Skip missing tests: the user postponed them to commits 53–54. No findings is a valid result: do not invent any.
 
 ## Return
 

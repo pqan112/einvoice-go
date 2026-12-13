@@ -863,3 +863,49 @@ bff     /nope              404  process_id=01a26cf4-...       (ID mới)
 
 - Context bất biến: đổi context thì phải gán lại `c.Request`.
 - Middleware ngoài engine không thấy thay đổi `c.Request` bên trong.
+
+## Commit 18f: RequestLog và Recover thành Gin middleware (gộp 18g)
+
+### Làm gì
+
+- `engine.Use(ProcessID(), RequestLog(logger), Recover(logger))`: middleware chạy theo thứ tự đăng ký. Sau `c.Next()` chúng chạy ngược lại, nên `Recover` (trong cùng) bắt panic trước, `RequestLog` thấy status 500 sau đó.
+- `RequestLog` ([libs/middlewares/requestlog.go](../../libs/middlewares/requestlog.go)) bỏ `statusRecorder` vì Gin đã có `c.Writer.Status()` và `Size()`.
+- `Recover` ([libs/filters/recover.go](../../libs/filters/recover.go)) tự viết, kiểm tra `c.Writer.Written()` trước khi ghi 500.
+- Response helper nhận `*gin.Context`: `dto.WriteJSON(c, status, data)`, `filters.WriteError(c, logger, err)`.
+
+### Cần nhớ
+
+- Middleware dạng struct + method, trả method value (`return rc.handle`): không lồng hàm.
+- `recover()` phải nằm trong hàm được `defer` trực tiếp.
+- Gin mode lấy từ `LOG_LEVEL`: `debug` in bảng route, `release` thì im.
+
+### Q: Field `bytes` trong log có phải càng cao thì response càng nặng không, bao nhiêu thì cần tối ưu? (câu hỏi của bạn trong buổi học)
+
+**Đúng.** `bytes` là số byte của body response mà service đã ghi ra (lấy từ `c.Writer.Size()` trong [libs/middlewares/requestlog.go](../../libs/middlewares/requestlog.go)). Không tính header. Body càng lớn thì càng tốn băng thông, thời gian truyền và bộ nhớ của client, nhất là trên mạng di động.
+
+**Ngưỡng không có con số cố định.** Các mốc dưới đây là quy ước kinh nghiệm cho JSON API, không phải chuẩn:
+
+| `bytes` | Đánh giá |
+| --- | --- |
+| dưới ~10 KB | bình thường (response `GET /invoices/:id` hiện tại là ~132 byte) |
+| ~10–100 KB | chấp nhận được; xem lại nếu endpoint được gọi rất nhiều |
+| trên ~100 KB | nên xem: có trả thừa field, hay trả cả danh sách không phân trang? |
+| trên ~1 MB với JSON | cần tối ưu (phân trang, nén, hoặc stream) |
+
+Ngoại lệ: tải file (PDF, ảnh) lớn là chuyện bình thường, không tính vào ngưỡng này.
+
+**Cách đọc log đúng:**
+
+- Nhìn xu hướng theo từng endpoint: cùng một route mà `bytes` tăng dần theo dữ liệu (ví dụ danh sách hóa đơn) là dấu hiệu cần phân trang.
+- Đọc cùng `duration`: `bytes` lớn mà `duration` cao thì mới đáng lo; `bytes` lớn nhưng nhanh thì chưa cần vội.
+- `bytes=0` là bình thường với 204 hoặc một số lỗi 404 (chưa ghi body).
+
+**Cách giảm, theo thứ tự nên thử:**
+
+1. Phân trang (`limit`/`cursor`) cho endpoint trả danh sách.
+2. Chỉ trả field client cần.
+3. Nén gzip: JSON thường giảm khoảng 70–90% (chưa bật trong dự án này, sẽ cân nhắc sau).
+4. Cache (`ETag`) cho dữ liệu ít đổi.
+5. Stream cho dữ liệu thật sự lớn, thay vì dựng cả body trong bộ nhớ.
+
+Chưa có số liệu thật của dự án này để đặt ngưỡng riêng. Khi có nhiều endpoint ở commit 20 trở đi, hãy xem phân bố `bytes` trong log rồi mới chọn ngưỡng.

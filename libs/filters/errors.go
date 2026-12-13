@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/gin-gonic/gin"
+
 	"github.com/pqan/einvoice/libs/apperr"
 	"github.com/pqan/einvoice/libs/dto"
 	"github.com/pqan/einvoice/libs/middlewares"
@@ -18,23 +20,25 @@ func Write(w http.ResponseWriter, r *http.Request, status int, message string) {
 	dto.Write(w, status, dto.Response[any]{
 		Message:    message,
 		StatusCode: status,
-		ProcessID:  middlewares.ProcessIDFor(w, r),
+		ProcessID:  middlewares.ProcessIDFrom(r.Context()),
 	})
 }
 
 // WriteError maps err to a status and writes it. Only mapped (4xx) errors show their text;
 // anything else is a 500 with a generic message, and the cause goes to the log only.
-func WriteError(w http.ResponseWriter, r *http.Request, logger *slog.Logger, err error) {
+func WriteError(c *gin.Context, logger *slog.Logger, err error) {
+	ctx := c.Request.Context()
 	status := statusOf(err)
 	if status == http.StatusInternalServerError {
-		logger.ErrorContext(r.Context(), "unhandled error",
-			"process_id", middlewares.ProcessIDFrom(r.Context()),
+		logger.ErrorContext(
+			ctx, "unhandled error",
+			"process_id", middlewares.ProcessIDFrom(ctx),
 			"error", err,
 		)
-		Write(w, r, status, internalMessage)
+		Write(c.Writer, c.Request, status, internalMessage)
 		return
 	}
-	Write(w, r, status, err.Error())
+	Write(c.Writer, c.Request, status, err.Error())
 }
 
 func statusOf(err error) int {
