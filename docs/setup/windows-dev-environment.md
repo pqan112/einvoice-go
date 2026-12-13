@@ -46,6 +46,6 @@ Kiểm tra đã cài hook: `git config --get core.hooksPath` phải in `.githook
 
 ## Docker
 
-Docker Desktop. Hạ tầng (Mongo, Postgres, Kafka, Redis, Keycloak) thêm vào `docker-compose.yml` ở commit của từng tính năng.
+Docker Desktop. Hạ tầng (Mongo, Postgres, Kafka, Redis, Keycloak) nằm trong `docker-compose.provider.yml` (chạy bằng `make up`), thêm dần ở commit của từng tính năng.
 
 Học Gin từ đầu và cài extension VS Code: [gin-from-scratch.md](gin-from-scratch.md).

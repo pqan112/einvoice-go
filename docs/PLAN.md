@@ -4,12 +4,16 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 18f gộp 18g (xong, chờ commit).
-- **Commit tiếp theo:** 19 (MongoDB driver). Gin tách 18a–18f (18f đã gộp 18g); commit 20 viết layered ngay (20a gộp vào 20).
+- **Commit đang làm:** 19 (xong, chờ commit; Ctrl+C chưa kiểm tra tay).
+- **Commit tiếp theo:** 20 (create invoice API). Gin tách 18a–18f (18f đã gộp 18g); commit 20 viết layered ngay (20a gộp vào 20).
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 19: `libs/mongodb` (`Config` + `Connect` trả `*mongo.Client` của driver v2.11.0, không bọc); `Connect` tự ping vì `mongo.Connect` v2 không dial; `Disconnect` gọi tường minh sau `srv.Shutdown` (không `defer` vì `os.Exit`); compose hạ tầng chung `docker-compose.provider.yml` (mongo:9.0, cổng 27017, volume riêng), Makefile dùng `-f`; readiness check Mongo để commit 55. Tag: einvoice-go, decision.
+- [decision] Database layout: Mongo không dùng công cụ migration (repository có `EnsureIndexes` idempotent, timestamps do repository set, không `$jsonSchema`); Postgres: `services/<svc>/db/{migrations,queries}` + `sqlc.yaml` + `internal/db/`. Loại golang-migrate (còn dùng driver Mongo v1) và goose (không có Mongo). Ghi ở architecture.md. Tag: einvoice-go, decision.
+- [pitfall] Commit 19: `mongo.Connect` v2 không dial nên URI sai vẫn "thành công" cho đến khi ping; `Connect` lỗi ping phải `Disconnect` để không rò goroutine. Tag: einvoice-go, pitfall.
 
 - [decision] Commit 18f (gộp 18g): `engine.Use(ProcessID, RequestLog, Recover)`, `Recover` tự viết (không `gin.Recovery`, nó nuốt `ErrAbortHandler`) và bỏ ghi 500 khi `c.Writer.Written()`; helper `WriteJSON/WriteError` nhận `*gin.Context`, `filters.Write(w,r)` giữ net/http cho proxy; Gin mode từ `LOG_LEVEL`; middleware dạng struct + method value, không lồng hàm. Tag: einvoice-go, decision.
 - [pitfall] Commit 18f: `recover()` chỉ hoạt động khi gọi trực tiếp từ hàm bị `defer`; `c.Writer.Size()` là -1 khi chưa ghi. Tag: einvoice-go, pitfall.
@@ -109,7 +113,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 18d | xong, chờ commit (chưa curl thật) | [commit-18d](lessons/commit-18d-gin-invoice-routes.md), [go/04](go/04-web-layer.md) |
 | 18e | xong, chờ commit | [commit-18e](lessons/commit-18e-gin-processid.md), [go/04](go/04-web-layer.md) |
 | 18f | xong, chờ commit (đã gộp 18g) | [commit-18f](lessons/commit-18f-gin-requestlog-recover.md), [go/04](go/04-web-layer.md) |
-| 19 | chưa làm |  |
+| 19 | xong, chờ commit | [commit-19](lessons/commit-19-mongodb-driver.md), [go/06](go/06-mongodb.md) |
 | 20 | chưa làm |  |
 | 20a | bỏ | gộp vào 20: tách handler / service / repository ngay từ đầu, theo cấu trúc module NestJS |
 | 21 | chưa làm |  |
@@ -196,3 +200,4 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - 2026-12-13 — **Commit 18d:** route invoice và proxy bff chuyển sang Gin (group `/api`, `:id`, `NoRoute` cho path sâu), xóa ServeMux khỏi cả hai service. Chưa curl thật. Docs go/04 + lesson 18d.
 - 2026-12-13 — **Commit 18e:** ProcessID thành Gin middleware (`engine.Use`), cầu nối `ProcessIDFor` cho RequestLog/Recover, tách `docsmodule.Register` khỏi bff `app.go`. Đã curl thật. Docs go/04 + lesson 18e.
 - 2026-12-13 — **Commit 18f (gộp 18g):** RequestLog và Recover thành Gin middleware, helper nhận `*gin.Context`, Gin mode từ `LOG_LEVEL`, xóa `ProcessIDFor` và `statusRecorder`. Đã curl thật kể cả panic. Docs go/04 + lesson 18f.
+- 2026-12-13 — **Commit 19:** `libs/mongodb` (Connect + ping), invoice kết nối Mongo lúc khởi động, `docker-compose.provider.yml`, quy ước database layout trong architecture.md. Đã chạy thật (up, kết nối, Mongo tắt, URI rỗng); Ctrl+C chưa kiểm tra tay. Docs go/06 + lesson 19.

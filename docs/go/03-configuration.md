@@ -5,7 +5,7 @@ Thêm ở commit 07: cấu hình có kiểu cho service `invoice`, đọc từ b
 ## Thuật ngữ (đọc trước)
 
 - **Biến môi trường (env var):** cặp `TÊN=giá trị` do hệ điều hành/Docker đưa vào process. Giống như "tờ ghi chú dán ngoài cửa" mà chương trình đọc trước khi chạy. Đổi cấu hình không cần build lại.
-- **`.env`:** file text chứa các cặp `TÊN=giá trị` để tiện dev trên máy. Thư viện `godotenv` đọc file này rồi nạp vào env var của process. Không commit (chứa bí mật); commit `.env.example` làm mẫu.
+- **`.env`:** file text chứa các cặp `TÊN=giá trị` để tiện dev trên máy. Thư viện `godotenv` đọc file này rồi nạp vào env var của process. Không commit (chứa bí mật); commit `.env.example` làm mẫu, chỉ chứa tên biến và comment, không ghi giá trị (copy sang `.env` rồi điền). Giá trị thật, kể cả mật khẩu dev, chỉ nằm trong `.env`.
 - **Struct tag:** chuỗi nằm sau field của struct, ví dụ `` `env:"PORT" envDefault:"8081"` ``. Bản thân Go bỏ qua nó; thư viện đọc tag lúc chạy để biết cách xử lý field.
 - **Reflection:** khả năng chương trình tự nhìn cấu trúc của chính nó lúc chạy (tên field, kiểu, tag). `env` và `validator` dùng reflection để đọc tag. Đây là "phép màu" duy nhất của commit này.
 - **Fail fast:** lỗi cấu hình thì dừng ngay lúc khởi động với thông báo rõ, không chạy nửa vời. Giống kiểm tra vé ở cổng thay vì giữa đường.

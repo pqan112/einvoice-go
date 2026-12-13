@@ -909,3 +909,32 @@ Ngoại lệ: tải file (PDF, ảnh) lớn là chuyện bình thường, không
 5. Stream cho dữ liệu thật sự lớn, thay vì dựng cả body trong bộ nhớ.
 
 Chưa có số liệu thật của dự án này để đặt ngưỡng riêng. Khi có nhiều endpoint ở commit 20 trở đi, hãy xem phân bố `bytes` trong log rồi mới chọn ngưỡng.
+
+
+### Q: Làm sao biết đoạn code nào tạo timer hoặc goroutine nên phải `defer stop()`? (câu hỏi của bạn trong buổi học)
+
+Chính xác hơn: không chỉ timer hoặc goroutine, mà mọi tài nguyên hàm đó giữ lại cho tới khi bạn trả. Go không có ký hiệu riêng cho việc này. Có 4 dấu hiệu, xếp từ đáng tin nhất:
+
+1. **Chữ ký trả về một hàm dọn dẹp.** `signal.NotifyContext` trả `(ctx, stop context.CancelFunc)`. Hàm trả thêm `CancelFunc`, `func()` hoặc `io.Closer` nghĩa là Go giao việc dọn cho bạn. Gặp là viết `defer` ngay dòng sau.
+2. **Đọc doc.** `go doc os/signal.NotifyContext` có câu: "The stop function releases resources associated with it, so code should call stop as soon as the operations running in this Context complete". Doc ghi "releases resources" hoặc "must call" là phải dọn.
+3. **Đọc source.** `go doc -src os/signal.NotifyContext` cho thấy hai thứ giữ lại: `Notify(c.ch, ...)` (đăng ký nhận signal với runtime) và `go func() { select {...} }()` (một goroutine chờ signal hoặc `ctx.Done()`). Từ khoá cần tìm trong source: `go func`, `time.NewTimer`, `time.AfterFunc`, `Notify(`.
+4. **Công cụ**: `go vet` có analyzer `lostcancel`, nhưng chỉ bắt các hàm của package `context`. Đã chạy thử (go1.27.4):
+
+   ```go
+   ctx, _ := context.WithTimeout(context.Background(), time.Second)   // vet báo: cancel function ... should be called, not discarded
+   ctx, _ := signal.NotifyContext(context.Background(), os.Interrupt)  // vet KHÔNG báo
+   ```
+
+   Vậy với `NotifyContext` (và mọi hàm ngoài `context`) phải tự nhớ. Dùng `_` để bỏ `stop` là nguy hiểm nhất, vì compiler cũng im.
+
+| Hàm | Trả về | Giữ lại gì |
+| --- | --- | --- |
+| `context.WithCancel` / `WithTimeout` / `WithDeadline` | `cancel` | context con nằm trong danh sách của context cha; `WithTimeout` và `WithDeadline` còn tạo timer |
+| `signal.NotifyContext` | `stop` | handler signal + 1 goroutine |
+| `time.NewTicker` / `time.NewTimer` | `.Stop()` | timer |
+| `os.Open`, `resp.Body` | `.Close()` | file descriptor, kết nối |
+| `mongo.Connect` (`libs/mongodb`) | `.Disconnect(ctx)` | pool kết nối |
+
+Trong `main`, process thoát thì OS dọn hết, nên quên `defer stop()` ít khi gây hại ngay. Vẫn nên viết vì: hàm đó có thể bị gọi lại trong test, và `stop` còn trả hành vi mặc định của signal (Ctrl+C lại thoát ngay), xem doc ở mục 2.
+
+Thuật ngữ: **context leak** = context con (và timer của nó) không được huỷ nên nằm lại trong bộ nhớ tới khi context cha chết. Giống mở vòi nước mà không khoá, nước vẫn chảy dù không ai dùng.

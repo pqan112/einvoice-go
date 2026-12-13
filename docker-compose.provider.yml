@@ -1,0 +1,17 @@
+# Shared infrastructure for local development. Start with `make up`.
+name: einvoice-go-provider
+
+services:
+  mongodb:
+    image: mongo:9.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: mongo
+      MONGO_INITDB_ROOT_PASSWORD: mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    restart: unless-stopped
+
+volumes:
+  mongodb_data:

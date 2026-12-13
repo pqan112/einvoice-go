@@ -40,6 +40,19 @@ Why not:
 - **ORM (GORM):** `sqlc` generates typed code from real SQL; SQL stays visible.
 - **DI framework (Wire, fx):** constructors called by hand in `main.go` are enough.
 
+## Docker Compose layout
+
+- Shared infrastructure (Mongo, Postgres, Kafka, Redis, Keycloak, ...) lives in `docker-compose.provider.yml`.
+- Each service (bff, invoice, ...) has its own compose file next to its Dockerfile.
+- Makefile targets and `docs/setup/` pass the files with `-f` (no single catch-all `docker-compose.yml`).
+
+## Database layout
+
+- Each service owns its database and its schema code. Nothing outside the service touches it.
+- **MongoDB** (invoice): no migration tool. The feature repository owns the collection name, the document struct (`bson` tags) and an idempotent `EnsureIndexes(ctx)` run once at startup; an index conflict fails startup. Timestamps `createdAt`/`updatedAt` are set by the repository. No `$jsonSchema` validators: validate at the HTTP edge. Data migrations (backfill, rename) only when needed, in a hand-rolled `migrations` collection.
+- **PostgreSQL** (product, user-access): goose SQL files in `services/<svc>/db/migrations/`, sqlc queries in `services/<svc>/db/queries/`, `services/<svc>/sqlc.yaml`, generated code in `services/<svc>/internal/db/` (never edited). Reference data as a migration; no demo seed.
+- Connection setup is shared in `libs/` (`libs/mongodb`, later `libs/postgres`); the client is created in `main.go` and passed down by constructor.
+
 ## Rules
 
 - Each service owns its database. No service reads another service's tables or collections.

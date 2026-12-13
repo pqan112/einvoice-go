@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pqan/einvoice/libs/mongodb"
 	"github.com/pqan/einvoice/services/invoice/internal/app"
 	"github.com/pqan/einvoice/services/invoice/internal/config"
 )
@@ -31,15 +32,22 @@ func main() {
 	logger := slog.New(logHandler)
 	addr := ":" + strconv.Itoa(cfg.Port)
 
+	// ctx is cancelled on Ctrl+C or SIGTERM (what Docker sends); created first so Ctrl+C aborts a hanging connect.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	mongoClient, err := mongodb.Connect(ctx, cfg.Mongo)
+	if err != nil {
+		logger.Error("mongodb connect failed", "error", err)
+		os.Exit(1)
+	}
+	logger.Info("mongodb connected", "database", cfg.Mongo.Database)
+
 	srv := &http.Server{
 		Addr:              addr,
 		Handler:           app.New(cfg, logger),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
-
-	// ctx is cancelled on Ctrl+C or SIGTERM (what Docker sends).
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	// The server goroutine reports its error here; buffered so it never blocks.
 	errCh := make(chan error, 1)
@@ -65,6 +73,10 @@ func main() {
 		if err := srv.Shutdown(shutdownCtx); err != nil {
 			logger.Error("shutdown failed", "error", err)
 			os.Exit(1)
+		}
+		// No defer for this: os.Exit skips defers, and on a crash the OS closes the socket.
+		if err := mongoClient.Disconnect(shutdownCtx); err != nil {
+			logger.Error("mongodb disconnect failed", "error", err)
 		}
 		logger.Info("stopped")
 	}

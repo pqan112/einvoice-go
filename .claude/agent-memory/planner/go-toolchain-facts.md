@@ -12,6 +12,7 @@ metadata:
 - 2026-12-10: golangci-lint 2.15.0 installed (in PATH via bash). It embeds gofumpt + goimports as v2 `formatters`: no separate gofumpt binary needed. `golangci-lint fmt` with NO config enables no formatter = silent no-op (tested).
 - 2026-12-10: go1.27.4 has std package `uuid` (import path `"uuid"`, not `crypto/uuid`): `uuid.NewV7().String()` runs. No google/uuid needed.
 - 2026-12-13 Gin (researcher, source-read): newest seen v1.12.0 (go 1.26 min). gin.Recovery swallows http.ErrAbortHandler; GIN_MODE read in gin init() (before godotenv); GET :id + *path in same method tree panics at registration; NoRoute runs Use middleware; c.Value ignores request ctx unless ContextWithFallback.
+- 2026-12-13 Mongo (verified in scratch vs running container): mongo-driver/v2 v2.11.0 (go 1.25.0); `mongo.Connect(opts)` no ctx, lazy, Ping proves reachability; CreateOne same spec twice = no-op, same keys other options = IndexKeySpecsConflict. golang-migrate v4.20.1 mongodb still driver v1. NestJS stack keeps container `mongodb` (mongo 9.0.4) on 27017: user chose 2026-12-13 to reuse 27017 (stop NestJS `mongodb` first), no container_name in Go compose.
 - Test lint config without writing the repo: `golangci-lint run -c <scratchpad>/golangci.yml` from repo root (path warning harmless).
 
 **Why:** researcher answers from release notes can disagree with the real binary.
