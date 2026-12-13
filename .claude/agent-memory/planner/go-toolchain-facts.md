@@ -6,7 +6,7 @@ metadata:
 ---
 
 - 2026-12-09: local go1.27.4, latest stable go1.27.5 (go.dev/dl/?mode=json).
-- `go mod init` with go1.27.4 writes `go 1.27.4` and no `toolchain` line (run in scratchpad). go-researcher said `go 1.26.0` from 1.26 notes: wrong.
+- `go mod init` with go1.27.4 writes `go 1.27.4` and no `toolchain` line (run in scratchpad).
 - air v1.67.5 (2026-12-06): `go get -tool github.com/air-verse/air@v1.67.5` works, adds `tool` line + 10 indirect requires; `go tool air -v` ok.
 - air on Windows always kills the child with `TASKKILL /F /T`; `send_interrupt` ignored, so graceful shutdown never runs under air. `bin` key deprecated: use `entrypoint`.
 - 2026-12-10: golangci-lint 2.15.0 installed (in PATH via bash). It embeds gofumpt + goimports as v2 `formatters`: no separate gofumpt binary needed. `golangci-lint fmt` with NO config enables no formatter = silent no-op (tested).

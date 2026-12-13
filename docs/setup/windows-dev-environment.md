@@ -44,6 +44,15 @@ git config core.hooksPath .githooks
 
 Kiểm tra đã cài hook: `git config --get core.hooksPath` phải in `.githooks`. Test hook commit-msg: chạy thẳng file `.venv/Scripts/python.exe .githooks/test_check_commit_msg.py` (không dùng `python -m unittest .githooks/...`: lỗi `ValueError: Empty module name` vì thư mục bắt đầu bằng dấu chấm).
 
+## memorygraph (chỉ mục quyết định và pitfall cho agent)
+
+- Tùy chọn: thiếu hoặc lỗi thì agent ghi "memorygraph skipped" và đi tiếp. `make doctor` kiểm tra lệnh `memorygraph` có trong PATH.
+- Ghi: chỉ skill `commit-finish` ghi, các lần `store_memory` cuối mỗi commit, gọi lần lượt từng cái (gọi song song từng bị lỗi), tối đa 20s mỗi lần, không có hàng đợi retry. Mỗi mục tối đa 2 dòng, tag `einvoice-go` + `decision` hoặc `pitfall` + `commit-NN` + tag chủ đề (`mongodb`, `gin`...).
+- Đọc: chỉ agent `planner` tìm theo tag chủ đề, một lần mỗi commit.
+- Bản gốc của quyết định và pitfall nằm ở `docs/lessons/commit-NN` (git giữ), nên mất memorygraph không mất gì.
+- Hook pre-commit xuất memorygraph ra `memorygraph-out/memories.json` (chỉ giữ tag `einvoice-go`) làm bản offline; lỗi chỉ cảnh báo.
+- Chi tiết quy tắc: `.claude/guides/memory-graph.md`.
+
 ## Docker
 
 Docker Desktop. Hạ tầng (Mongo, Postgres, Kafka, Redis, Keycloak) nằm trong `docker-compose.provider.yml` (chạy bằng `make up`), thêm dần ở commit của từng tính năng.

@@ -19,7 +19,7 @@ Thêm service thứ hai `bff` (cổng vào công khai, cổng 8080) và gom ph�
 
 - `/api/invoices...` → invoice `/invoices...` (chỉ bỏ `/api`), không giữ tên service trong URL.
 - `/api` là hằng số trong bff, không phải env `GLOBAL_PREFIX` như NestJS.
-- Proxy làm ngay ở commit này (theo spec), không dời sang commit 10 như bản Spring.
+- Proxy làm ngay ở commit này (theo spec).
 - `PORT` nằm trong struct từng service (default khác nhau: 8080 / 8081), không ở `Base`.
 - Health ở `/health/*` gốc, không dưới `/api`.
 - bff chạy bằng `go run`, `.air.toml` vẫn chỉ cho invoice.

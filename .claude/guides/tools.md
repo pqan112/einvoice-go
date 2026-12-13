@@ -2,28 +2,25 @@
 
 ## Terminal
 
-- Build with the Go toolchain; prefer `make` targets (see `Makefile`, `make help`). Run tools pinned in `go.mod` with `go tool <name>`; install other CLIs per `docs/setup/windows-dev-environment.md`.
-- Before adding a cache or skip check to a script or hook, time it against a full run. Keep it only if faster.
+- Prefer `make` targets (`make help`). Run tools pinned in `go.mod` with `go tool <name>`; install other CLIs per `docs/setup/windows-dev-environment.md`.
+- Before adding a cache or skip check to a script or hook, time it against a full run; keep it only if faster.
 
-## Optional tools: never depend on them
+## Optional tools
 
-graphify and memorygraph speed work up; none is required. If one is missing, down or slow: say "<tool> skipped" in one line, use the fallback below, carry on. Never block a commit or ask me to fix the tool first.
+graphify and memorygraph speed work up; neither is required. If one is missing, down or slow: say "<tool> skipped", use the fallback below, go on. Never block a commit or ask me to fix the tool.
 
-## Timeouts and fallback
+## Timeouts
 
 Race each call against its timeout; never `await` it bare.
 
 | Call | Timeout | Fallback |
 | --- | --- | --- |
-| memorygraph read | 45s | Read `memorygraph-out/memories.json` and `docs/PLAN.md`. |
-| memorygraph write | 45s | Add under "Quyết định chờ lưu" in `docs/PLAN.md`; save on next success, then remove. |
+| memorygraph read | 20s | Say "memorygraph skipped"; optionally grep `memorygraph-out/memories.json`. |
+| memorygraph write | 20s | Skip; `docs/lessons` already hold the decisions. No retry queue. |
 | `graphify query / path / explain` | 15s | Grep/Glob/Read directly. |
-| `graphify update .` | 30s | Skip; the pre-commit hook runs it. |
-| git hook graphify / memorygraph export | 30s each | Warn, never block the commit. |
+
+The pre-commit hook's graphify update and memorygraph export only warn on failure; they never block the commit.
 
 ## graphify
 
-Graph in `graphify-out/` (git-ignored), binary `.venv/Scripts/graphify`. Syntax: skill `graphify`.
-
-- If `graphify-out/graph.json` exists, run `graphify query "<question>"` before the first grep or source read. Put this rule in every subagent prompt that explores code.
-- The pre-commit hook runs `graphify update .`; do not run it by hand unless you need a fresh graph mid-commit.
+Graph in `graphify-out/` (git-ignored), binary `.venv/Scripts/graphify`, syntax in skill `graphify`. `graphify update .` runs only in `commit-finish` (before writing docs, so they see the final code) and in the pre-commit hook.

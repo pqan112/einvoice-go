@@ -10,8 +10,8 @@ Mỗi lần `git commit`, code Go tự được format và lint. Code sai thì c
 ## Đã làm
 
 - `.golangci.yml` (mới): formatters `gofumpt` + `goimports` (local prefix `github.com/pqan/einvoice`); linters chuẩn + `bodyclose`, `errorlint`, `misspell`, `noctx`, `nolintlint`, `sloglint` (`kv-only`), `unconvert`.
-- `.githooks/pre-commit`: `golangci-lint run` thay `go vet ./...` (lỗi thì chặn commit); thiếu golangci-lint thì cảnh báo và chạy `go vet`. Graphify (120s) và export memorygraph (30s) chỉ cảnh báo, không chặn.
-- `.githooks/filter-memories.py`: sửa `PROJECT_TAG` từ `einvoice-spring` thành `einvoice-go` (lỗi do copy từ project Spring).
+- `.githooks/pre-commit`: `golangci-lint run` thay `go vet ./...` (lỗi thì chặn commit); thiếu golangci-lint thì cảnh báo và chạy `go vet`. Graphify update và export memorygraph chỉ cảnh báo, không chặn.
+- `.githooks/filter-memories.py`: sửa `PROJECT_TAG` thành `einvoice-go` (giá trị cũ là hằng số copy nhầm).
 - Docs: `docs/setup/windows-dev-environment.md`, `docs/go/02`.
 
 ## Quyết định
@@ -24,7 +24,7 @@ Mỗi lần `git commit`, code Go tự được format và lint. Code sai thì c
 ## Pitfall
 
 - `golangci-lint fmt` không làm gì nếu không có `.golangci.yml` liệt kê formatter.
-- File copy từ project Spring có thể còn hằng số Spring (`PROJECT_TAG`).
+- File copy từ project khác có thể còn hằng số cũ (`PROJECT_TAG`).
 
 ## Test (skip until commit 53)
 

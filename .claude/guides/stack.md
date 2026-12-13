@@ -8,4 +8,4 @@ Decisions for web, messaging, gRPC and DI are in `architecture.md` and `coding.m
 - Config: `caarlos0/env` + `.env`, `go-playground/validator`. Logging: `log/slog`.
 - Quality: `gofumpt` + `golangci-lint`.
 - Still open (decided in their own commit with `go-researcher`): Redis rate-limit lib, tracing. OpenAPI is decided: hand-written spec (commit 09).
-- Tests: none before commits 53–54, then `testing`, `testify`, `testcontainers-go`.
+- Tests (from commit 53): `testing`, `testify`, `testcontainers-go`.

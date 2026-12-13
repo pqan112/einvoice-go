@@ -522,7 +522,7 @@ Hook `.githooks/pre-commit`:
 
 1. Có file Go staged: từ chối nếu file còn thay đổi chưa stage; `golangci-lint fmt` trên file staged rồi `git add` lại.
 2. `golangci-lint run` cả module (lỗi thì chặn). Thiếu golangci-lint: cảnh báo và chạy `go vet ./...`.
-3. `graphify update` (timeout 120s) và `memorygraph export` (timeout 30s): lỗi chỉ cảnh báo, không chặn. `filter-memories.py` giữ memory có tag `einvoice-go`.
+3. `graphify update` và `memorygraph export`: lỗi chỉ cảnh báo, không chặn. `filter-memories.py` giữ memory có tag `einvoice-go`.
 
 So sánh NestJS (commit `b694648`): prettier ~ gofumpt, eslint ~ golangci-lint, husky ~ `core.hooksPath`, lint-staged ~ vòng lặp `$staged`.
 
@@ -549,7 +549,7 @@ Chạy hook tay: `sh .githooks/pre-commit; echo exit=$?` (cây sạch cho exit=0
 
 ## Commit 06: commit-msg hook
 
-Hook đã có trong repo từ commit 01 (copy từ bản Spring). Commit này chỉ kiểm tra trên repo này và ghi tài liệu; không đổi code hook.
+Hook đã có trong repo từ commit 01. Commit này chỉ kiểm tra trên repo này và ghi tài liệu; không đổi code hook.
 
 Thuật ngữ mới của commit này (commit-msg hook, `$1`, `exec`, capture group, scissors line, BOM, CRLF) nằm ở phần [Thuật ngữ (đọc trước)](#thuật-ngữ-đọc-trước) đầu file.
 

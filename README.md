@@ -1,6 +1,6 @@
 # einvoice-go
 
-Learning project: rebuild the eInvoice system (NestJS version at `../einvoice`, Spring Boot version at `../einvoice-spring-boot`) as Go microservices.
+Learning project: rebuild the eInvoice system (NestJS version at `../einvoice`) as Go microservices.
 Invoice lifecycle `CREATED → SENT → PAID`: PDF, Cloudinary, Stripe Checkout, Kafka mail, Stripe webhook.
 
 - Progress and roadmap: [docs/PLAN.md](docs/PLAN.md)

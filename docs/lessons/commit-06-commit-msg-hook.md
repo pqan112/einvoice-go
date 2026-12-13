@@ -9,7 +9,7 @@ Mỗi lần `git commit`, message phải đúng dạng `<type>/<scope>: <subject
 
 ## Đã làm
 
-- Hook `.githooks/commit-msg` + `.githooks/check-commit-msg.py` đã có từ commit 01 (copy từ Spring). Commit này **kiểm tra và ghi tài liệu**, không đổi code hook.
+- Hook `.githooks/commit-msg` + `.githooks/check-commit-msg.py` đã có từ commit 01. Commit này **kiểm tra và ghi tài liệu**, không đổi code hook.
 - Kiểm tra: `core.hooksPath` = `.githooks`; 25 unit test OK; `chore(setup): x` bị chặn (exit 1); `chore/setup: add commit-msg hook` qua (exit 0); 6 commit cũ đều qua.
 - Docs: mục "Commit 06" trong `docs/go/02` (7 thuật ngữ ở mục đầu), 1 đoạn trong `docs/setup/windows-dev-environment.md`.
 
