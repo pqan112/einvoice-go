@@ -19,6 +19,7 @@ import (
 // New returns the handler of the whole service.
 func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	engine := gin.New()
+	engine.Use(middlewares.ProcessID())
 	health.Register(engine)
 	if cfg.DocsEnabled {
 		openapi.Register(engine, "", "eInvoice invoice API", docsmodule.Spec)
@@ -26,11 +27,10 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 
 	invoicemodule.Register(engine)
 
-	// Gin owns every route now; the middleware below still wraps the engine until 18e-18g move it into Gin.
-	// Wrap from the inside out: engine, Recover, RequestLog, ProcessID.
-	// ProcessID ends up outermost, so it runs first and the log line already sees the ID.
+	// ProcessID runs inside the engine (engine.Use). Recover and RequestLog still wrap it until 18f/18g.
 	// Recover sits inside RequestLog, so a panic becomes a 500 that is still logged.
-	handler := filters.Recover(logger)(engine)
-	handler = middlewares.RequestLog(logger)(handler)
-	return middlewares.ProcessID(handler)
+	var handler http.Handler = engine
+	handler = filters.Recover(logger, handler)
+	handler = middlewares.RequestLog(logger, handler)
+	return handler
 }

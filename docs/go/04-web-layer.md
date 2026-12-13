@@ -835,3 +835,31 @@ Cả bff (8080) và invoice (8081): `/health/liveness|readiness|startup` 200 `ap
 - `http.Handler` (như `ReverseProxy`) chạy trong Gin bằng `h.ServeHTTP(c.Writer, c.Request)` (helper `serve` ở bff `app.go`).
 - Gin panic khi wildcard `/invoices/*path` đứng cạnh `/invoices/:id`, nên path sâu đi qua `NoRoute` kiểm tra prefix. Nhớ `c.Status(200)` vì `NoRoute` đặt sẵn 404.
 - Sai method trả 404 thay vì 405 vì `HandleMethodNotAllowed` mặc định tắt.
+
+## Commit 18e: ProcessID thành Gin middleware
+
+### Thuật ngữ (đọc trước)
+
+- **Gin middleware**: một `gin.HandlerFunc` đăng ký bằng `engine.Use`. Gọi `c.Next()` để chạy phần còn lại của chuỗi; code sau `c.Next()` chạy khi handler đã xong. Giống `app.use()` của NestJS.
+
+### Làm gì
+
+- `ProcessID()` ([libs/middlewares/processid.go](../../libs/middlewares/processid.go)) lấy ID từ header (UUID hợp lệ) hoặc sinh UUIDv7, `c.Header(...)`, gắn vào `c.Request` bằng `WithContext`, rồi `c.Next()`.
+- `engine.Use` cũng chạy cho route `NoRoute` (đã curl: `/nope` có `X-Process-Id`).
+
+### Pitfall
+
+`WithContext` trả request mới. Lớp ngoài engine (`RequestLog`, `Recover`) giữ request cũ nên không thấy ID trong context. Cầu nối tạm `ProcessIDFor(w, r)`: thử context, rồi header response. Bỏ ở 18f/18g.
+
+### Output thật (bff 8080, invoice 8081)
+
+```text
+bff     /api/invoices/abc  200  process_id=0190a5e0-...5f60   (ID client gửi)
+invoice /invoices/abc      200  process_id=0190a5e0-...5f60   (cùng ID)
+bff     /nope              404  process_id=01a26cf4-...       (ID mới)
+```
+
+### Cần nhớ
+
+- Context bất biến: đổi context thì phải gán lại `c.Request`.
+- Middleware ngoài engine không thấy thay đổi `c.Request` bên trong.

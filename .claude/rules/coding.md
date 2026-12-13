@@ -27,6 +27,8 @@ paths:
 - External providers (Stripe, Cloudinary): official SDK, no hand-written HTTP.
 - Shared code goes in `libs/` only when two or more services use it.
 - Readability over brevity: one step per line. Name each intermediate value instead of nesting calls or composite literals in one expression (e.g. wrap a transport in a named variable per layer, then build the client). Split a line that needs more than one read to understand, even if it fits the line limit.
+- No nested functions and no `f(a)(b)` call chains. A function that returns a function that returns a function is hard to read and to extend. Use a small struct with the dependencies as fields and methods on it (`type recoverHandler struct{ next http.Handler; logger *slog.Logger }` + `ServeHTTP`), and pass `next` as a normal argument: `filters.Recover(logger, next)`. Put each step in its own named method (a deferred `recover()` must be called directly by the deferred method). One level of returned closure is allowed only when the framework requires it (`func Name() gin.HandlerFunc` for `engine.Use`). Extra indentation for the sake of closures is a sign to split.
+- Simplest form wins: if two shapes work, write the one a reader understands in one pass. Do not add layers, wrappers or generics to look flexible.
 - Format with `gofumpt`; lint with `golangci-lint`. Exported names have a doc comment only when the name is not enough.
 
 ## Layout

@@ -4,12 +4,15 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 18d (xong, chờ commit; 18a–18c cũng chờ commit).
-- **Commit tiếp theo:** 18e (ProcessID thành Gin middleware). Gin tách 18a–18g; commit 20 viết layered ngay (20a gộp vào 20).
+- **Commit đang làm:** 18e (xong, chờ commit; 18a–18d cũng chờ commit).
+- **Commit tiếp theo:** 18f (RequestLog thành Gin middleware). Gin tách 18a–18g; commit 20 viết layered ngay (20a gộp vào 20).
 
 ## Quyết định chờ lưu
 
 (Quyết định chưa lưu được vào memorygraph vì timeout. Trống = không có.)
+
+- [decision] Commit 18e: `ProcessID()` là `gin.HandlerFunc` qua `engine.Use`, ID vẫn ở request context (không `c.Set`); docs bff tách thành `docsmodule.Register`. Tag: einvoice-go, decision.
+- [pitfall] Commit 18e: `c.Request = WithContext` tạo request mới nên `RequestLog`/`Recover` ngoài engine mất process ID; cầu nối `ProcessIDFor` đọc header response, xóa ở 18f/18g. Tag: einvoice-go, pitfall.
 
 - [decision] Commit 18d: proxy bff chạy trong Gin qua helper `serve(http.Handler)`; `/api/invoices/*` sâu hơn đi qua `NoRoute` vì wildcard cạnh `:id` làm Gin panic; sai method trả 404 (mux trả 405). Tag: einvoice-go, decision.
 
@@ -101,7 +104,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 18b | xong, chờ commit | [commit-18b](lessons/commit-18b-gin-engine.md), [go/04](go/04-web-layer.md) |
 | 18c | xong, chờ commit | [commit-18c](lessons/commit-18c-gin-health-docs.md), [go/04](go/04-web-layer.md) |
 | 18d | xong, chờ commit (chưa curl thật) | [commit-18d](lessons/commit-18d-gin-invoice-routes.md), [go/04](go/04-web-layer.md) |
-| 18e | chưa làm | ProcessID middleware |
+| 18e | xong, chờ commit | [commit-18e](lessons/commit-18e-gin-processid.md), [go/04](go/04-web-layer.md) |
 | 18f | chưa làm | RequestLog middleware |
 | 18g | chưa làm | Recover + response helper |
 | 19 | chưa làm |  |
@@ -189,3 +192,4 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - Commit 08: restart air nếu invoice bị tắt (coder `taskkill` theo tên); tự kiểm `curl -i localhost:8080/api/invoices` → 404 khi invoice chạy; đoạn server + shutdown lặp ở hai `main.go`.
 - Commit 03: bạn tự chạy thử `go tool air` (sửa `main.go`, lưu, xem build lại) và `bin/invoice.exe` + Ctrl+C (xem log `shutting down`, `stopped`); coder chưa kiểm chứng được hai việc này.
 - 2026-12-13 — **Commit 18d:** route invoice và proxy bff chuyển sang Gin (group `/api`, `:id`, `NoRoute` cho path sâu), xóa ServeMux khỏi cả hai service. Chưa curl thật. Docs go/04 + lesson 18d.
+- 2026-12-13 — **Commit 18e:** ProcessID thành Gin middleware (`engine.Use`), cầu nối `ProcessIDFor` cho RequestLog/Recover, tách `docsmodule.Register` khỏi bff `app.go`. Đã curl thật. Docs go/04 + lesson 18e.

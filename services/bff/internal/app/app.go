@@ -13,7 +13,6 @@ import (
 	"github.com/pqan/einvoice/libs/httpclient"
 	"github.com/pqan/einvoice/libs/invoiceapi"
 	"github.com/pqan/einvoice/libs/middlewares"
-	"github.com/pqan/einvoice/libs/openapi"
 	docsmodule "github.com/pqan/einvoice/services/bff/internal/app/modules/docs"
 	invoicemodule "github.com/pqan/einvoice/services/bff/internal/app/modules/invoice"
 	"github.com/pqan/einvoice/services/bff/internal/config"
@@ -28,18 +27,14 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	invoiceProxy := invoicemodule.New(cfg.InvoiceURL, client.Transport, logger)
 
 	engine := gin.New()
+	engine.Use(middlewares.ProcessID())
 	health.Register(engine)
 
-	api := engine.Group(APIPrefix)
 	if cfg.DocsEnabled {
-		// The browser only reaches bff (in Docker invoice is private, and a call to another port needs CORS),
-		// so bff forwards the invoice spec: /api/docs/invoice/openapi.yaml reaches invoice as /openapi.yaml.
-		invoiceDocs := APIPrefix + "/docs/invoice"
-		invoiceLink := openapi.Link{Name: "eInvoice invoice API", URL: invoiceDocs + "/openapi.yaml"}
-		openapi.Register(engine, APIPrefix, "eInvoice bff API", docsmodule.Spec, invoiceLink)
-		api.GET("/docs/invoice/openapi.yaml", serve(http.StripPrefix(invoiceDocs, invoiceProxy)))
+		docsmodule.Register(engine, APIPrefix, invoiceProxy)
 	}
 
+	api := engine.Group(APIPrefix)
 	invoiceClient := invoiceapi.New(cfg.InvoiceURL, client)
 	api.GET("/invoices/:id", invoicemodule.GetInvoice(invoiceClient, logger))
 
@@ -58,12 +53,12 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 		stripped(c)
 	})
 
-	// Wrap from the inside out: engine, Recover, RequestLog, ProcessID.
-	// ProcessID ends up outermost, so it runs first and the log line already sees the ID.
+	// ProcessID runs inside the engine (engine.Use). Recover and RequestLog still wrap it until 18f/18g.
 	// Recover sits inside RequestLog, so a panic becomes a 500 that is still logged.
-	handler := filters.Recover(logger)(engine)
-	handler = middlewares.RequestLog(logger)(handler)
-	return middlewares.ProcessID(handler)
+	var handler http.Handler = engine
+	handler = filters.Recover(logger, handler)
+	handler = middlewares.RequestLog(logger, handler)
+	return handler
 }
 
 // serve adapts a net/http handler (the reverse proxy) to a Gin route.

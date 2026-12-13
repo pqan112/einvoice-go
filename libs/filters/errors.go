@@ -18,7 +18,7 @@ func Write(w http.ResponseWriter, r *http.Request, status int, message string) {
 	dto.Write(w, status, dto.Response[any]{
 		Message:    message,
 		StatusCode: status,
-		ProcessID:  middlewares.ProcessIDFrom(r.Context()),
+		ProcessID:  middlewares.ProcessIDFor(w, r),
 	})
 }
 
