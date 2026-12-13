@@ -14,6 +14,7 @@ import (
 	"github.com/pqan/einvoice/libs/mongodb"
 	"github.com/pqan/einvoice/services/invoice/internal/app"
 	"github.com/pqan/einvoice/services/invoice/internal/config"
+	"github.com/pqan/einvoice/services/invoice/internal/infra"
 )
 
 // envFile is relative to the working directory (the repo root for go run and air).
@@ -44,7 +45,9 @@ func main() {
 	logger.Info("mongodb connected", "database", cfg.Mongo.Database)
 
 	db := mongoClient.Database(cfg.Mongo.Database)
-	handler, err := app.New(ctx, cfg, logger, db)
+	// &infra.Infra{...} makes one shared value and takes its address; everything below gets the same pointer.
+	deps := &infra.Infra{Logger: logger, DB: db}
+	handler, err := app.New(ctx, cfg, deps)
 	if err != nil {
 		logger.Error("app init failed", "error", err)
 		if disconnectErr := mongoClient.Disconnect(context.Background()); disconnectErr != nil {

@@ -4,21 +4,23 @@ package invoice
 import (
 	"context"
 	"fmt"
-	"log/slog"
 
 	"github.com/gin-gonic/gin"
-	"go.mongodb.org/mongo-driver/v2/mongo"
+
+	"github.com/pqan/einvoice/services/invoice/internal/infra"
 )
 
 // New wires repo, service and controller, and creates the collection indexes.
-func New(ctx context.Context, db *mongo.Database, logger *slog.Logger) (*Controller, error) {
-	invoiceRepo := newRepo(db)
+// deps is a pointer: the module only reads the shared Infra built in main, it does not copy it.
+// The layers below keep explicit parameters, so what each one needs stays visible.
+func New(ctx context.Context, deps *infra.Infra) (*Controller, error) {
+	invoiceRepo := newRepo(deps.DB)
 	if err := invoiceRepo.EnsureIndexes(ctx); err != nil {
 		return nil, fmt.Errorf("ensure invoice indexes: %w", err)
 	}
 
-	svc := newService(invoiceRepo, logger)
-	return newController(svc, logger), nil
+	svc := newService(invoiceRepo, deps.Logger)
+	return newController(svc, deps.Logger), nil
 }
 
 // Register adds the invoice routes to r.

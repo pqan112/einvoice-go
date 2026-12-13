@@ -4,13 +4,12 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (20 đã commit `db8c93e`).
-- **Commit tiếp theo:** 20c (DI bằng `samber/do/v2`, làm sớm), rồi 20b (list invoice) hoặc 21 (Postgres), theo bạn chọn. Xem "Việc cần làm ở commit sau".
+- **Commit đang làm:** chưa có (20i xong, chờ commit).
+- **Commit tiếp theo:** 20b (list invoice: pagination, filter, search, sort). Sau đó: 20f, 20g, 20d hoặc 21.
 
 ## Việc cần làm ở commit sau
 
 - **Commit 22 (product API):** khi tạo invoice phải validate `productId` tồn tại (invoice service gọi product, hoặc kiểm tra qua client). NestJS bỏ qua bước này. Điểm cần làm: `TODO(commit 22)` trong `services/invoice/internal/app/modules/invoice/service.go`.
-- **Chuyển wiring sang `samber/do/v2` (commit riêng, đề xuất 20c, sớm):** một service sau này có nhiều dependency nên `New` viết tay sẽ rối. Chốt: dùng `github.com/samber/do/v2` (v2.1.0, 2026-07-20, generics, không sinh code). Loại: `google/wire` (archived 2025-08-25), `uber-go/fx` và `dig` (reflection, `fx` kéo thêm zap trong khi repo dùng slog). Trước khi code: `go-researcher` kiểm tra API, Go version, dependency của `samber/do/v2` (chưa kiểm). Commit đó phải sửa mục "Why not: DI framework" trong `.claude/rules/architecture.md` và quy tắc "Dependency injection by constructor ... no DI framework" trong `.claude/rules/coding.md`; constructor `newX(deps...)` giữ nguyên, chỉ đổi phần nối ở `invoice.New` và `main.go`.
 - **List API (pagination, filter, search, sort) cho invoice, product, user, ...:** làm ở commit sau, không thuộc commit 20. Thiết kế chung, viết một lần ở `libs/` (ví dụ `libs/listquery`) rồi mỗi service dùng lại:
   - Phân trang: `page` + `limit` (có giới hạn tối đa); response gồm `items` và `meta {page, limit, total, totalPages}`.
   - Sắp xếp: `sortBy` (chỉ nhận field trong whitelist của từng resource) + `sortOrder` (`asc` | `desc`); field lạ trả 400.
@@ -55,6 +54,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Review list
 
+- Commit 20i: tự chạy `go run ./services/invoice/cmd/invoice` (không air): POST/GET, Ctrl+C ("shutting down" → "stopped"). Coder chưa chạy live.
+
 - Xác nhận stack Go trước commit 03 (sqlc vs GORM, franz-go vs kafka-go). Đã chốt: Go thuần (ServeMux) trước, commit 18a đổi sang Gin, không dùng Fiber.
 - Commit 09: mở `http://localhost:8081/docs` và `http://localhost:8080/api/docs` trên trình duyệt (cần internet), bấm "Try it out" liveness; dán YAML vào editor.swagger.io; coder chưa kiểm hai việc này. Air của bạn đang giữ 8081 nên kiểm `DOCS_ENABLED=false` chạy trên 18081.
 - Commit 10: mở `http://localhost:8080/api/docs` trên trình duyệt, đổi spec bằng dropdown; "Try it out" của spec invoice gọi về bff (giới hạn đã biết, sửa ở commit 20). Coder chưa kiểm dropdown trên trình duyệt.
@@ -67,3 +68,5 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-13 — **Commit 18f (gộp 18g):** RequestLog và Recover thành Gin middleware, helper nhận `*gin.Context`, Gin mode từ `LOG_LEVEL`, xóa `ProcessIDFor` và `statusRecorder`. Đã curl thật kể cả panic. Docs go/04 + lesson 18f.
 - 2026-12-13 — **Commit 19:** `libs/mongodb` (Connect + ping), invoice kết nối Mongo lúc khởi động, `docker-compose.provider.yml`, quy ước database layout trong architecture.md. Đã chạy thật (up, kết nối, Mongo tắt, URI rỗng); Ctrl+C chưa kiểm tra tay. Docs go/06 + lesson 19.
 - 2026-12-13 — **Commit 20:** module invoice layered (controller/service/repo/dto), `POST /invoices` + `GET /invoices/:id` trên Mongo, server tự tính tiền (int64), typed client map 404/400 sang `apperr`, Swagger chỉ còn trang bff (`RegisterSpec`). Đã thử tay trên Swagger; chưa có test. Docs go/06 + lesson 20.
+- 2026-12-13 — **Commit 20c (bỏ):** thử `samber/do/v2` cho invoice + bff, hoàn tác vì +217/-42 dòng so với ~10 dòng wiring tay (`do` không auto-wire). Giữ wiring tay; ghi trong rules, go/04 và lesson 20c.
+- 2026-12-13 — **Commit 20i:** struct `infra.Infra{Logger, DB}` + `invoice.New(ctx, deps)`, thay 20c; Go +35/−13 (so với +217/−42 của samber/do). `make check` xanh, chưa chạy thật. Docs go/04 + lesson 20i.

@@ -14,7 +14,7 @@ Applies when reading or editing Go, proto or SQL files.
 - No unit tests before commit 53.
 - Standard library first; the web layer is Gin. A new dependency needs a reason in the commit-start plan; none for a few lines.
 - Accept interfaces, return structs. Define a small interface (1–3 methods) in the package that uses it; none "for later" or with one implementation unless a boundary needs it.
-- Dependency injection with `github.com/samber/do/v2` (from commit 20c; before it, hand-written constructors in `main.go`). Every type keeps a plain constructor taking its dependencies as parameters; the container only provides them. Register providers in one place per service (`main.go` or `internal/app`), never resolve inside business code (no service locator). No globals, no `init()` for wiring.
+- Dependency injection by constructor, wired by hand (no DI framework; `samber/do/v2` tried in commit 20c and dropped). Every type has a plain constructor taking its dependencies as parameters. Wire in one place per service (`main.go` or `internal/app`). No globals, no `init()` for wiring.
 - Config: one typed struct per service from env, validated at startup (fail fast). No scattered `os.Getenv`.
 - Validate input at the edge (decode, validate struct tags, call service). IDs: a Mongo document id is an ObjectID (24 hex chars, check with `bson.ObjectIDFromHex` or an `objectid` validator); a Postgres id is a uuid (`binding:"uuid"`). A bad id is a 400, never reaches the database. Strings get a max length.
 - Readable first: explicit code, one step per line, named variables, no clever one-liners. Comment every spot that relies on Go magic (embedding, implicit interface, receiver, closure, goroutine); when a comment is not enough, add the term to the docs `Thuật ngữ`.

@@ -949,3 +949,63 @@ Thuật ngữ: **context leak** = context con (và timer của nó) không đư�
 
 - `api.GET("/invoices/:id", h)`: chỉ method GET.
 - `api.Any("/invoices", h)`: mọi method (GET, POST, PUT, DELETE...). Dùng cho đường proxy vì bff không cần biết method, chỉ chuyển tiếp.
+
+
+## Commit 20c: thử DI container `samber/do/v2` (đã bỏ)
+
+### Kết luận
+
+Thử chuyển wiring của invoice và bff sang `samber/do/v2`, rồi **hoàn tác, không commit**. Giữ wiring tay.
+
+### Thuật ngữ
+
+- **DI (dependency injection):** object nhận phụ thuộc qua tham số constructor, không tự tạo: `newService(repo, logger)`.
+- **Container / provider:** "hộp" ghi công thức dựng từng loại; `do.Provide` đăng ký một công thức (lazy: dựng ở lần `Invoke` đầu, rồi cache).
+- **Composition root:** chỗ duy nhất nối các phần với nhau (`main.go`, `app.New`).
+
+### Vì sao bỏ
+
+- Wiring tay: ~10 dòng (`newRepo(db)`, `newService(repo, logger)`, `newController(svc, logger)`).
+- Với `do`: +217/-42 dòng Go. `do` **không tự nối** như NestJS (NestJS đọc kiểu tham số constructor bằng reflection). Mỗi dependency cần một lần `do.Invoke` + `if err` + `fmt.Errorf` (4 dòng), và mỗi provider là một closure.
+- `newX` vẫn là hàm thường; container chỉ gọi nó trong closure, nên không giống "constructor tự được inject".
+- Lợi ích thật duy nhất: container đóng service theo thứ tự ngược (`Shutdown`). Wiring tay làm việc đó bằng một dòng `Disconnect` trong `main.go`.
+
+### Cần nhớ
+
+- Trong Go, wiring tay đủ cho vài chục dependency; DI framework chỉ đáng khi số dependency lớn và đồ thị phức tạp.
+- `wire` (sinh code, repo archived), `fx`/`dig` (reflection) cũng đều tốn công hơn lợi ở quy mô này.
+- Điều thử nghiệm dạy: `ShutdownWithContext` trả report chứ không trả `error`; `os.Exit` bỏ qua defer; đóng Mongo phải SAU `srv.Shutdown`.
+
+## Commit 20i: gom dependency vào struct `Infra` (thay 20c)
+
+### Thuật ngữ
+
+- **`Infra` struct:** một struct gom thứ dùng chung của service (`Logger`, `DB`). Module cần gì thì lấy từ đó.
+- **Import cycle:** package A import B và B import A; Go không biên dịch. Vì vậy `Infra` nằm ở `internal/infra`, không nằm trong `internal/app` (app import module).
+- **Con trỏ `*Infra`:** mọi module dùng chung một giá trị tạo ở `main.go`, không ai giữ bản sao.
+
+### Làm gì
+
+```text
+Trước: main → app.New(ctx, cfg, logger, db) → invoice.New(ctx, db, logger)
+Sau:   main → app.New(ctx, cfg, deps)        → invoice.New(ctx, deps)
+```
+
+- `services/invoice/internal/infra/infra.go`: `Infra{Logger, DB}`.
+- `invoice.New(ctx, deps)` gọi `newRepo(deps.DB)`, `newService(repo, deps.Logger)`, `newController(svc, deps.Logger)`. Ba constructor này giữ tham số rõ ràng.
+- `main.go` tạo `deps := &infra.Infra{...}` một lần; `Disconnect` Mongo vẫn thủ công. bff không đổi (không có DB, không có lợi).
+
+### Kết quả đo
+
+Go diff: +35 / −13 (trong đó 18 dòng là file `infra.go` mới, phần lớn là comment). Bản samber/do (20c, đã bỏ): +217 / −42.
+
+### Đánh giá
+
+- Lợi: thêm Redis/Kafka sau này chỉ thêm field vào `Infra`, chữ ký `app.New` và `invoice.New` không đổi.
+- Hại: module nhận cả `Infra` nên dùng được mọi field, kể cả thứ nó không cần. Dependency thật nằm ở tham số `newRepo/newService/newController`.
+- Chưa thêm `ServiceDeps` (module phụ thuộc module khác): thêm ở commit 22 nếu cần.
+
+### Cần nhớ
+
+- Wiring tay + một struct gom hạ tầng đủ cho quy mô này; không cần DI framework.
+- Tên biến `deps`, không phải `infra`, để khỏi che tên package `infra`.

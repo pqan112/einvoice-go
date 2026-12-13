@@ -39,7 +39,7 @@ Why not:
 - **Service discovery / config server:** Docker DNS (`http://invoice:8080`) and env vars solve discovery and config here.
 - **Fiber:** built on fasthttp, not compatible with `net/http` (breaks `ReverseProxy`, `httptest`, std middleware); `Ctx` is reused between requests. Not used.
 - **ORM (GORM):** `sqlc` generates typed code from real SQL; SQL stays visible.
-- **DI framework Wire / fx:** Wire needs code generation, fx is heavy with lifecycle magic. We use `github.com/samber/do/v2` (generics, no code generation, no reflection tags) from commit 20c: still plain constructors, only the wiring moves to the container.
+- **DI framework (Wire, fx, `samber/do/v2`):** Wire needs code generation, fx is heavy with lifecycle magic. `samber/do/v2` was tried in commit 20c and dropped: it does not auto-wire (one closure with `Invoke` + error check per dependency), so it added ~170 lines against ~10 for hand wiring. Revisit only when a service has many dependencies.
 
 ## Docker Compose layout
 
@@ -52,7 +52,7 @@ Why not:
 - Each service owns its database and schema code; nothing outside it touches them.
 - **MongoDB** (invoice): no migration tool. The feature repository owns the collection name, the document struct (`bson` tags) and an idempotent `EnsureIndexes(ctx)` run once at startup; an index conflict fails startup. Timestamps `createdAt`/`updatedAt` are set by the repository. No `$jsonSchema` validators: validate at the HTTP edge. Data migrations (backfill, rename) only when needed, in a hand-rolled `migrations` collection.
 - **PostgreSQL** (product, user-access): goose SQL files in `services/<svc>/db/migrations/`, sqlc queries in `services/<svc>/db/queries/`, `services/<svc>/sqlc.yaml`, generated code in `services/<svc>/internal/db/` (never edited). Reference data as a migration; no demo seed.
-- Connection setup is shared in `libs/` (`libs/mongodb`, later `libs/postgres`); the client is created at startup and registered in the `samber/do/v2` container (from commit 20c; before it, passed by constructor in `main.go`).
+- Connection setup is shared in `libs/` (`libs/mongodb`, later `libs/postgres`); the client is created at startup and passed by constructor from `main.go`, which also closes it on shutdown.
 
 ## Rules
 

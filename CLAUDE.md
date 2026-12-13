@@ -22,6 +22,8 @@ Add new project commands to the `Makefile`, not to docs or scripts.
 
 **ONE COMMIT = ONE LEARNING CHECKPOINT.** `commit-start`, implement only that commit, `commit-finish`, give the commit message, then **STOP**. Never start the next commit until I say so. Never run `git commit`: I commit myself. Details: `.claude/guides/commit-workflow.md`.
 
+**"Next commit"** (`commit tiếp theo`, `tiếp`, `next`): run `commit-start` at once for the commit in `docs/PLAN.md` "Commit tiếp theo", then the `planner` agent (not a plan written by main). Do not ask which commit. At `commit-finish`, set "Commit tiếp theo" to ONE commit.
+
 **Roadmap:** `.claude/skills/commit-start/references/commit-specs.md` is the source of truth (status and docs per commit). After each commit update it first, then sync `docs/PLAN.md` (state and log).
 
 ## Always
