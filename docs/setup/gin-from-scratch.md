@@ -146,9 +146,9 @@ Gin chỉ là lớp HTTP. Nó **không** có controller, service, repository, mo
 
 | NestJS | Go + Gin (repo này, từ commit 20) |
 | --- | --- |
-| Controller | `handler.go` (chỉ HTTP) |
+| Controller | `controller.go` (chỉ HTTP) |
 | Service | `service.go` (không có kiểu `http`) |
-| Repository / schema | `repository.go` (chỉ database) |
+| Repository / schema | `repo.go` (chỉ database) |
 | DTO | `dto.go` |
 | Module + DI | `<feature>.go` + constructor gọi tay trong `main.go` |
 

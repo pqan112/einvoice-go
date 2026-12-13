@@ -29,7 +29,7 @@ func main() {
 
 	logOpts := &slog.HandlerOptions{Level: cfg.SlogLevel()}
 	logHandler := slog.NewTextHandler(os.Stdout, logOpts)
-	logger := slog.New(logHandler)
+	logger := slog.New(logHandler).With("service", cfg.AppName)
 	addr := ":" + strconv.Itoa(cfg.Port)
 
 	// ctx is cancelled on Ctrl+C or SIGTERM (what Docker sends); created first so Ctrl+C aborts a hanging connect.
@@ -43,20 +43,26 @@ func main() {
 	}
 	logger.Info("mongodb connected", "database", cfg.Mongo.Database)
 
+	db := mongoClient.Database(cfg.Mongo.Database)
+	handler, err := app.New(ctx, cfg, logger, db)
+	if err != nil {
+		logger.Error("app init failed", "error", err)
+		if disconnectErr := mongoClient.Disconnect(context.Background()); disconnectErr != nil {
+			logger.Error("mongodb disconnect failed", "error", disconnectErr)
+		}
+		os.Exit(1)
+	}
+
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           app.New(cfg, logger),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
 	// The server goroutine reports its error here; buffered so it never blocks.
 	errCh := make(chan error, 1)
 	go func() {
-		logger.Info("listening", "service", cfg.AppName, "addr", addr)
-		if cfg.DocsEnabled {
-			docsURL := "http://localhost" + addr + "/docs"
-			logger.Info("api docs available", "url", docsURL)
-		}
+		logger.Info("listening", "addr", addr)
 		errCh <- srv.ListenAndServe()
 	}()
 

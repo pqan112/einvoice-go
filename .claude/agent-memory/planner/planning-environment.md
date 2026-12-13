@@ -22,3 +22,6 @@ metadata:
 - Swagger UI multi-spec dropdown (`urls`) needs the Topbar: `swagger-ui-standalone-preset.js` + `layout: "StandaloneLayout"` (bundle alone = BaseLayout, ignores `urls`). Config docs: raw.githubusercontent.com/swagger-api/swagger-ui/v<ver>/docs/usage/configuration.md.
 - Roadmap commits whose NestJS counterpart is a tiny fix (e.g. f57f2d4) need a Go-specific scope taken from the commit-specs Notes column.
 - Verified 2026-12-12 (go1.27): ServeMux `GET /api/invoices/{id}` beats prefix `/api/invoices/` without conflict panic; `r.PathValue` decodes `%2F` to `/`, so escape ids with `url.PathEscape` before `URL.JoinPath`. Quick stdlib checks: scratch module + `go run`, no researcher.
+- 2026-12-13: memorygraph MCP connected in planner runs (search_memories works), but tag einvoice-go search returned nothing: pending decisions still live in docs/PLAN.md "Quyết định chờ lưu".
+- Verified 2026-12-13: swagger-client 3.39 resolves a relative OpenAPI `servers` url against the spec URL (`buildOas3UrlWithContext`) and trims trailing "/". Check JS libs by curl of unpkg source (`unpkg.com/<pkg>@<ver>/es/...`).
+- `libs/invoiceapi.Client` is the HTTP client type: contract structs need other names (e.g. ClientInfo).

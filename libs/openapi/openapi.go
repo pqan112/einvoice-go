@@ -45,16 +45,19 @@ type Link struct {
 	URL  string `json:"url"`
 }
 
+// RegisterSpec adds only GET <prefix>/openapi.yaml, for a service whose docs page lives in another service (bff).
+func RegisterSpec(r gin.IRoutes, prefix string, spec []byte) {
+	r.GET(prefix+"/openapi.yaml", func(c *gin.Context) {
+		c.Data(http.StatusOK, "application/yaml", spec)
+	})
+}
+
 // Register adds GET <prefix>/openapi.yaml (the raw spec) and GET <prefix>/docs (Swagger UI) to r.
 // The page lists this spec first, then the extra specs in more (for example another service's spec).
 func Register(r gin.IRoutes, prefix, title string, spec []byte, more ...Link) {
-	specURL := prefix + "/openapi.yaml"
-	self := Link{Name: title, URL: specURL}
+	RegisterSpec(r, prefix, spec)
+	self := Link{Name: title, URL: prefix + "/openapi.yaml"}
 	links := append([]Link{self}, more...)
-
-	r.GET(specURL, func(c *gin.Context) {
-		c.Data(http.StatusOK, "application/yaml", spec)
-	})
 
 	r.GET(prefix+"/docs", func(c *gin.Context) {
 		// Render into a buffer first so a template error can still become a 500.

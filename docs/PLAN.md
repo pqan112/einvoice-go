@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** 19 (xong, chờ commit; Ctrl+C chưa kiểm tra tay).
-- **Commit tiếp theo:** 20 (create invoice API). Gin tách 18a–18f (18f đã gộp 18g); commit 20 viết layered ngay (20a gộp vào 20).
+- **Commit đang làm:** 20 (xong, chờ commit).
+- **Commit tiếp theo:** 20b (list invoice: pagination, filter, search, sort; xem "Việc cần làm ở commit sau") hoặc 21 (Postgres), theo bạn chọn.
 
 ## Quyết định chờ lưu
 
@@ -82,6 +82,18 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 - [decision] Bỏ agent `docs-writer`: coder viết topic doc `docs/go/`, main session viết `docs/lessons/` + PLAN. Tag: einvoice-go, decision.
 - [pitfall] `go mod init` trên go1.27.4 ghi `go 1.27.4`, không có dòng `toolchain` (researcher nói sai là 1.26.0). Tag: einvoice-go, pitfall.
 
+## Việc cần làm ở commit sau
+
+- **Commit 22 (product API):** khi tạo invoice phải validate `productId` tồn tại (invoice service gọi product, hoặc kiểm tra qua client). NestJS bỏ qua bước này. Điểm cần làm: `TODO(commit 22)` trong `services/invoice/internal/app/modules/invoice/service.go`.
+- **List API (pagination, filter, search, sort) cho invoice, product, user, ...:** làm ở commit sau, không thuộc commit 20. Thiết kế chung, viết một lần ở `libs/` (ví dụ `libs/listquery`) rồi mỗi service dùng lại:
+  - Phân trang: `page` + `limit` (có giới hạn tối đa); response gồm `items` và `meta {page, limit, total, totalPages}`.
+  - Sắp xếp: `sortBy` (chỉ nhận field trong whitelist của từng resource) + `sortOrder` (`asc` | `desc`); field lạ trả 400.
+  - Lọc: theo field của từng resource (ví dụ invoice: `status`, khoảng `createdAt`).
+  - Tìm kiếm: `q`, escape ký tự regex hoặc dùng text index.
+  - Mongo (invoice): `Find` + `Skip/Limit/Sort` + `CountDocuments`, thêm index cho field sort/filter qua `EnsureIndexes`. Postgres (product, user): sqlc query có `LIMIT/OFFSET` + `COUNT`, `ORDER BY` chọn từ whitelist (không nối chuỗi từ input).
+  - Vị trí gợi ý: invoice làm ngay sau commit 20 (có thể là commit 20b); product ở commit 22; user ở commit 26.
+- Các chỗ NestJS còn thiếu: create chưa có auth (commit 31+), chưa có idempotency key, chưa có `supervisorId`/`fileUrl` (các commit sau).
+
 ## Roadmap
 
 Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/references/commit-specs.md). Cùng số thứ tự với bản Spring Boot.
@@ -114,7 +126,7 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 | 18e | xong, chờ commit | [commit-18e](lessons/commit-18e-gin-processid.md), [go/04](go/04-web-layer.md) |
 | 18f | xong, chờ commit (đã gộp 18g) | [commit-18f](lessons/commit-18f-gin-requestlog-recover.md), [go/04](go/04-web-layer.md) |
 | 19 | xong, chờ commit | [commit-19](lessons/commit-19-mongodb-driver.md), [go/06](go/06-mongodb.md) |
-| 20 | chưa làm |  |
+| 20 | xong, chờ commit | [commit-20](lessons/commit-20-create-invoice-api.md), [go/06](go/06-mongodb.md) |
 | 20a | bỏ | gộp vào 20: tách handler / service / repository ngay từ đầu, theo cấu trúc module NestJS |
 | 21 | chưa làm |  |
 | 22 | chưa làm |  |
@@ -201,3 +213,4 @@ Chi tiết từng commit: [commit-specs.md](../.claude/skills/commit-start/refer
 - 2026-12-13 — **Commit 18e:** ProcessID thành Gin middleware (`engine.Use`), cầu nối `ProcessIDFor` cho RequestLog/Recover, tách `docsmodule.Register` khỏi bff `app.go`. Đã curl thật. Docs go/04 + lesson 18e.
 - 2026-12-13 — **Commit 18f (gộp 18g):** RequestLog và Recover thành Gin middleware, helper nhận `*gin.Context`, Gin mode từ `LOG_LEVEL`, xóa `ProcessIDFor` và `statusRecorder`. Đã curl thật kể cả panic. Docs go/04 + lesson 18f.
 - 2026-12-13 — **Commit 19:** `libs/mongodb` (Connect + ping), invoice kết nối Mongo lúc khởi động, `docker-compose.provider.yml`, quy ước database layout trong architecture.md. Đã chạy thật (up, kết nối, Mongo tắt, URI rỗng); Ctrl+C chưa kiểm tra tay. Docs go/06 + lesson 19.
+- 2026-12-13 — **Commit 20:** module invoice layered (controller/service/repo/dto), `POST /invoices` + `GET /invoices/:id` trên Mongo, server tự tính tiền (int64), typed client map 404/400 sang `apperr`, Swagger chỉ còn trang bff (`RegisterSpec`). Đã thử tay trên Swagger; chưa có test. Docs go/06 + lesson 20.

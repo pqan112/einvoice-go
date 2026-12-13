@@ -11,7 +11,7 @@ Chuyển nốt route còn lại (invoice, bff proxy) sang Gin và xóa `http.Ser
 
 - `services/invoice/.../modules/invoice/invoice.go`: `Register(r gin.IRoutes)`, route `GET /invoices/:id`, đọc bằng `c.Param`.
 - `services/invoice/.../app.go`: `invoice.Register(engine)`, bỏ mux và `NoRoute`.
-- `services/bff/.../modules/invoice/handler.go`: `GetInvoice` trả `gin.HandlerFunc`.
+- `services/bff/.../modules/invoice/controller.go`: `GetInvoice` trả `gin.HandlerFunc`.
 - `services/bff/.../app.go`: group `/api`; `GET /invoices/:id`, `Any /invoices` và `GET /docs/invoice/openapi.yaml` qua proxy; path sâu hơn `/api/invoices/...` qua `NoRoute`; helper `serve` bọc `http.Handler` thành `gin.HandlerFunc`.
 
 ## Quyết định

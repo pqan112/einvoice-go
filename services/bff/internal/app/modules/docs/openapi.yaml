@@ -54,15 +54,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StartupResponse"
+  /api/invoices:
+    post:
+      tags: [invoices]
+      operationId: createInvoice
+      summary: Create an invoice (status created, amounts computed by the server).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceRequest"
+      responses:
+        "201":
+          description: The created invoice.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceResponse"
+        "400":
+          description: Invalid body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /api/invoices/{id}:
     get:
       tags: [invoices]
       operationId: getInvoice
-      summary: Get one invoice (stub).
+      summary: Get one invoice.
       parameters:
         - name: id
           in: path
           required: true
+          description: 24-character hex ObjectId.
           schema:
             type: string
       responses:
@@ -72,6 +103,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/InvoiceResponse"
+        "400":
+          description: Malformed id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No invoice with this id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal error.
           content:
@@ -80,14 +123,106 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
+    ClientInfo:
+      type: object
+      required: [name, email, address]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        address:
+          type: string
+    CreateItem:
+      type: object
+      required: [productId, name, quantity, unitPrice, vatRate]
+      properties:
+        productId:
+          type: string
+        name:
+          type: string
+        quantity:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+          maximum: 1000000
+        unitPrice:
+          type: integer
+          format: int64
+          description: Minor units (VND has none).
+          minimum: 0
+          maximum: 1000000000
+        vatRate:
+          type: integer
+          format: int64
+          description: Percent.
+          minimum: 0
+          maximum: 100
+        total:
+          type: integer
+          format: int64
+          description: Accepted for NestJS compatibility and ignored; the server computes unitPrice * quantity.
+    CreateInvoiceRequest:
+      type: object
+      required: [client, items]
+      properties:
+        client:
+          $ref: "#/components/schemas/ClientInfo"
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/CreateItem"
+    InvoiceItem:
+      type: object
+      required: [productId, name, quantity, unitPrice, vatRate, total]
+      properties:
+        productId:
+          type: string
+        name:
+          type: string
+        quantity:
+          type: integer
+          format: int64
+        unitPrice:
+          type: integer
+          format: int64
+        vatRate:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+          description: unitPrice * quantity, computed by the server.
     Invoice:
       type: object
-      required: [id, data]
+      required: [id, client, items, totalAmount, vatAmount, status, createdAt, updatedAt]
       properties:
         id:
           type: string
-        data:
+        client:
+          $ref: "#/components/schemas/ClientInfo"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceItem"
+        totalAmount:
+          type: integer
+          format: int64
+        vatAmount:
+          type: integer
+          format: int64
+        status:
           type: string
+          enum: [created]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     InvoiceResponse:
       type: object
       required: [message, statusCode, data]

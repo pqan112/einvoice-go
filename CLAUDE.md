@@ -34,15 +34,15 @@ Add new project commands to the `Makefile`, not to docs or scripts.
 
 Only `language.md` is always loaded. Guides in `.claude/guides/` are not auto-loaded. Read the guide the task needs; read the guide before the work it covers. Teaching in short: explain every new term and abstraction in plain words, never add what the roadmap does not need.
 
-| File | Content |
-| --- | --- |
-| `.claude/guides/commit-workflow.md` | commit steps, agents, message format, definition of done |
-| `.claude/rules/language.md` (always loaded) | Vietnamese with me; short English between agents |
-| `.claude/guides/stack.md` | tech stack and open choices |
-| `.claude/guides/teaching.md` | how to explain, what not to introduce |
-| `.claude/guides/tools.md` | terminal, timeouts, graphify, fallbacks when graphify/memorygraph are down |
-| `.claude/guides/memory-graph.md` | memorygraph decisions |
-| `.claude/rules/coding.md` | Go code rules (`*.go`, `go.mod`, `*.proto`, `*.sql`) |
-| `.claude/rules/architecture.md` | services, communication choices (`services/`, `libs/`, `proto/`, `docker/`) |
-| `.claude/rules/docs.md` | docs layout and templates (`docs/**`) |
-| `.claude/skills/*`, `.claude/agents/*` | `commit-start`, `commit-finish`, `code-simplifier`, `graphify`; `planner`, `coder`, `reviewer`, `go-researcher` |
+| File                                        | Content                                                                                                         |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `.claude/guides/commit-workflow.md`         | commit steps, agents, message format, definition of done                                                        |
+| `.claude/rules/language.md` (always loaded) | Vietnamese with me; short English between agents                                                                |
+| `.claude/guides/stack.md`                   | tech stack and open choices                                                                                     |
+| `.claude/guides/teaching.md`                | how to explain, what not to introduce                                                                           |
+| `.claude/guides/tools.md`                   | terminal, timeouts, graphify, fallbacks when graphify/memorygraph are down                                      |
+| `.claude/guides/memory-graph.md`            | memorygraph decisions                                                                                           |
+| `.claude/rules/coding.md`                   | Go code rules (`*.go`, `go.mod`, `*.proto`, `*.sql`)                                                            |
+| `.claude/rules/architecture.md`             | services, communication choices (`services/`, `libs/`, `proto/`, `docker/`)                                     |
+| `.claude/rules/docs.md`                     | docs layout and templates (`docs/**`)                                                                           |
+| `.claude/skills/*`, `.claude/agents/*`      | `commit-start`, `commit-finish`, `code-simplifier`, `graphify`; `planner`, `coder`, `reviewer`, `go-researcher` |

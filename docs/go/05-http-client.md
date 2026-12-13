@@ -42,7 +42,7 @@ GET /api/invoices/42 -> bff (invoiceapi.Client) -> GET /invoices/42 -> invoice
 ## Implementation
 
 - `libs/invoiceapi/invoiceapi.go`: `Invoice`, `Client`, `New(baseURL, httpClient)`, `GetInvoice`.
-- `services/bff/internal/app/modules/invoice/handler.go`: handler mỏng, lỗi qua `filters.WriteError`.
+- `services/bff/internal/app/modules/invoice/controller.go`: controller mỏng, lỗi qua `filters.WriteError`.
 - `services/bff/internal/app/app.go`: (commit 14) `http.Client{Timeout: 5s}` hard-code; (commit 15) thay bằng `httpclient.New(cfg.HTTPClient)`, tạo một lần đầu `New`.
 - (commit 15) `libs/httpclient/httpclient.go`: `Config` (3 biến env `HTTP_CLIENT_*`) + `New`. bff `config.Config` có field `HTTPClient httpclient.Config`; env và validator tự đi vào struct lồng.
 - (commit 15) `services/bff/internal/app/modules/invoice/invoice.go`: `New(target, transport, logger)` gán `ReverseProxy.Transport`.

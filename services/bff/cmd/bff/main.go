@@ -28,7 +28,7 @@ func main() {
 
 	logOpts := &slog.HandlerOptions{Level: cfg.SlogLevel()}
 	logHandler := slog.NewTextHandler(os.Stdout, logOpts)
-	logger := slog.New(logHandler)
+	logger := slog.New(logHandler).With("service", cfg.AppName)
 	addr := ":" + strconv.Itoa(cfg.Port)
 
 	srv := &http.Server{
@@ -45,7 +45,6 @@ func main() {
 	errCh := make(chan error, 1)
 	go func() {
 		logger.Info("listening",
-			"service", cfg.AppName,
 			"addr", addr,
 			"invoice_url", cfg.InvoiceURL.String(),
 		)

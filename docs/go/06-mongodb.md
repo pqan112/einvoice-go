@@ -71,6 +71,35 @@ level=ERROR msg="invalid config" error="parse env: env: environment variable \"M
 - Timeout phải đặt ở mọi lệnh gọi DB; `SetTimeout` ở client là lưới an toàn.
 - Index đổi option thì lỗi `IndexKeySpecsConflict`: đổi tên index mới, drop tay index cũ.
 
+## Commit 20: module invoice (layered) và POST/GET /invoices
+
+Thuật ngữ mới:
+
+- **Consumer-defined interface**: interface nằm ở file dùng nó (`controller.go` khai `invoiceService`, `service.go` khai `invoiceRepo`), nhỏ 2 method. Test sau này chỉ cần fake 2 hàm.
+- **Minor units**: tiền lưu bằng số nguyên đơn vị nhỏ nhất (`int64`), không dùng `float64` vì sai số làm tròn.
+- **Làm tròn half-up bằng số nguyên**: `(total*rate + 50) / 100`.
+
+Cấu trúc `services/invoice/internal/app/modules/invoice/`:
+
+```text
+controller.go  Gin: bind JSON -> service -> WriteJSON (201 create, 200 get)
+service.go     tính total/totalAmount/vatAmount, set status=created; không import http/gin
+repo.go        document bson, collection "invoice", EnsureIndexes {status:1}, Insert, FindByID
+dto.go         CreateInvoiceRequest (tag binding) + toResponse -> libs/invoiceapi.Invoice
+invoice.go     New (repo -> service -> handler, chạy EnsureIndexes) + Register
+```
+
+Quyết định:
+
+- Repository set `_id` + `createdAt`/`updatedAt` (cắt về ms vì Mongo chỉ lưu ms, nếu không POST và GET lệch nhau). `status` do service set (luật nghiệp vụ, không phải lưu trữ).
+- Server luôn tính lại `total = unitPrice*quantity`; field `total` client gửi (tương thích NestJS) bị bỏ qua. NestJS tin `total` của client nên sửa được giá.
+- Id sai định dạng -> `apperr.ErrInvalid` (400); không có -> `apperr.ErrNotFound` (404). NestJS ném 500.
+- Typed client `invoiceapi.GetInvoice` map 404/400 của invoice sang `apperr`, bff trả đúng 404/400.
+- Bff không có code mới cho POST: proxy `/api/invoices` đã chuyển tiếp.
+- **TODO(commit 22)**: tạo invoice phải kiểm tra `productId` tồn tại (NestJS bỏ qua bước này); xem `docs/PLAN.md`.
+
+Quan sát: `make up`, chạy invoice + bff; Swagger chỉ ở bff: `http://localhost:8080/api/docs` (chọn spec invoice ở dropdown). Invoice chỉ phục vụ spec thô `http://localhost:8081/openapi.yaml`, không có trang `/docs`.
+
 ## Exercises
 
 - Đổi `MONGO_TIMEOUT=500ms`, tắt Mongo, đo thời gian thoát.

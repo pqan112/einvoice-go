@@ -284,7 +284,7 @@ Chưa xem trong trình duyệt (cần internet cho CDN): hãy mở `http://local
 
 ### Pitfall
 
-- **"Try it out" của spec invoice trên trang bff gọi nhầm bff**: spec invoice không có `servers`, nên Swagger UI gọi origin của trang, tức `localhost:8080/health/liveness` (health của bff, không phải của invoice). Chấp nhận tới commit 20 (route `/invoices` đầu tiên), khi đó cân nhắc thêm `servers`.
+- **"Try it out" của spec invoice trên trang bff gọi nhầm bff**: spec invoice không có `servers`, nên Swagger UI gọi origin của trang, tức `localhost:8080/health/liveness` (health của bff, không phải của invoice). Đã sửa ở commit 20: spec invoice có `servers: [{url: ../..}]` (URL tương đối so với URL của spec; Swagger UI tính ra `/api` trên trang bff và `/` trên trang invoice). Còn lại: health của invoice qua trang bff trả 404 vì bff không proxy `/api/health`.
 - Nếu invoice có `DOCS_ENABLED=false`, entry invoice trong dropdown báo "Failed to load API definition" (invoice trả 404). Invoice tắt hẳn thì bff trả 502.
 - `DOCS_ENABLED` của bff cũng tắt luôn route proxy spec.
 

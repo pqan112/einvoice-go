@@ -2,10 +2,13 @@
 package app
 
 import (
+	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"github.com/pqan/einvoice/libs/filters"
 	"github.com/pqan/einvoice/libs/health"
@@ -17,17 +20,22 @@ import (
 )
 
 // New returns the handler of the whole service.
-func New(cfg config.Config, logger *slog.Logger) http.Handler {
+func New(ctx context.Context, cfg config.Config, logger *slog.Logger, db *mongo.Database) (http.Handler, error) {
 	gin.SetMode(cfg.GinMode())
 	engine := gin.New()
 	// Order matters: ProcessID first, RequestLog next (sees the ID), Recover innermost so a panic still gets a logged 500.
 	engine.Use(middlewares.ProcessID(), middlewares.RequestLog(logger), filters.Recover(logger))
 	health.Register(engine)
 	if cfg.DocsEnabled {
-		openapi.Register(engine, "", "eInvoice invoice API", docsmodule.Spec)
+		// Only the raw spec: the one Swagger UI page lives in bff.
+		openapi.RegisterSpec(engine, "", docsmodule.Spec)
 	}
 
-	invoicemodule.Register(engine)
+	invoiceHandler, err := invoicemodule.New(ctx, db, logger)
+	if err != nil {
+		return nil, fmt.Errorf("init invoice module: %w", err)
+	}
+	invoicemodule.Register(engine, invoiceHandler)
 
-	return engine
+	return engine, nil
 }
