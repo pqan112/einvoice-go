@@ -4,13 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/pqan/einvoice/libs/apperr"
 	"github.com/pqan/einvoice/libs/invoiceapi"
+	"github.com/pqan/einvoice/libs/listquery"
 )
 
 // collectionName is the same as NestJS COLLECTIONS.INVOICE.
@@ -59,6 +62,12 @@ func (r *repo) EnsureIndexes(ctx context.Context) error {
 	if _, err := r.coll.Indexes().CreateOne(ctx, statusIndex); err != nil {
 		return fmt.Errorf("create status index: %w", err)
 	}
+
+	// Serves the default sort (newest first) and the createdFrom/createdTo range filter.
+	createdAtIndex := mongo.IndexModel{Keys: bson.D{{Key: "createdAt", Value: -1}}}
+	if _, err := r.coll.Indexes().CreateOne(ctx, createdAtIndex); err != nil {
+		return fmt.Errorf("create createdAt index: %w", err)
+	}
 	return nil
 }
 
@@ -94,4 +103,76 @@ func (r *repo) FindByID(ctx context.Context, id string) (Invoice, error) {
 		return Invoice{}, fmt.Errorf("find invoice %s: %w", id, err)
 	}
 	return inv, nil
+}
+
+// listFilter is what the service asks for. Zero values (and nil pointers) mean "no filter".
+type listFilter struct {
+	Status invoiceapi.Status
+	Q      string
+	From   *time.Time
+	To     *time.Time
+}
+
+// List returns one page of invoices and the total number of invoices matching the filter.
+// Count and page are two separate calls, so a concurrent insert can make them differ by one; that is acceptable here.
+func (r *repo) List(ctx context.Context, filter listFilter, sort listquery.Sort, skip, limit int64) ([]Invoice, int64, error) {
+	mongoFilter := buildFilter(filter)
+
+	total, err := r.coll.CountDocuments(ctx, mongoFilter)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count invoices: %w", err)
+	}
+
+	findOpts := options.Find().SetSort(buildSort(sort)).SetSkip(skip).SetLimit(limit)
+
+	cursor, err := r.coll.Find(ctx, mongoFilter, findOpts)
+	if err != nil {
+		return nil, 0, fmt.Errorf("find invoices: %w", err)
+	}
+	// All reads every document, decodes it into invoices and closes the cursor.
+	var invoices []Invoice
+	if err := cursor.All(ctx, &invoices); err != nil {
+		return nil, 0, fmt.Errorf("read invoices: %w", err)
+	}
+	return invoices, total, nil
+}
+
+// buildSort builds the Mongo sort. _id is the tie-breaker: without it, rows with an equal sort value may move between pages.
+// bson.D is an ordered list, which Mongo needs for a multi-field sort.
+func buildSort(sort listquery.Sort) bson.D {
+	direction := 1
+	if sort.Desc {
+		direction = -1
+	}
+	return bson.D{{Key: sort.Field, Value: direction}, {Key: "_id", Value: direction}}
+}
+
+// buildFilter turns listFilter into a Mongo filter document; only the fields the client set are added.
+func buildFilter(f listFilter) bson.M {
+	mongoFilter := bson.M{}
+	if f.Status != "" {
+		mongoFilter["status"] = f.Status
+	}
+
+	if f.From != nil || f.To != nil {
+		createdAt := bson.M{}
+		if f.From != nil {
+			createdAt["$gte"] = *f.From
+		}
+		if f.To != nil {
+			createdAt["$lte"] = *f.To
+		}
+		mongoFilter["createdAt"] = createdAt
+	}
+
+	if f.Q != "" {
+		// QuoteMeta turns regex characters into plain text, so "(" or ".*" cannot break or slow the query.
+		// shortcut: an unanchored regex scans the collection; upgrade to a text index or Atlas Search if the data grows.
+		pattern := bson.Regex{Pattern: regexp.QuoteMeta(f.Q), Options: "i"}
+		mongoFilter["$or"] = bson.A{
+			bson.M{"client.name": pattern},
+			bson.M{"client.email": pattern},
+		}
+	}
+	return mongoFilter
 }

@@ -135,3 +135,43 @@ Với Postgres không drop tay: viết một file migration goose (`-- +goose Up
 ### Q: `ProductID` nên validate kiểu gì? (câu hỏi của bạn trong buổi học)
 
 Theo nơi lưu `id`: document Mongo thì `id` là **ObjectID** (24 ký tự hex, kiểm tra bằng `bson.ObjectIDFromHex`); bảng Postgres thì `id` là **uuid** (`binding:"uuid"`). Product nằm ở Postgres (NestJS `BaseEntity` dùng uuid v7), nên `productId` của invoice phải là uuid, không phải ObjectID. Còn `GET /invoices/:id` dùng id của invoice (Mongo) nên là ObjectID. Việc siết validate nằm ở commit 20g.
+
+## Commit 20b: danh sách invoice (Find, Count, index, regex)
+
+### Thuật ngữ (đọc trước)
+
+- **Phân trang offset (pagination):** client gửi `page` và `limit`; server bỏ qua `skip = (page-1)*limit` document rồi lấy `limit` document. Dễ dùng, nhưng `skip` lớn thì Mongo vẫn phải đi qua từng document bị bỏ, nên trang sâu chậm. Cách khác (cursor pagination) không dùng `skip`, chưa cần ở quy mô này.
+- **`Find` / `SetSkip` / `SetLimit` / `SetSort`:** `coll.Find(ctx, filter, options.Find()...)` trả một cursor. `options.Find()` là builder: mỗi `Set...` trả lại chính builder nên nối được. Thứ tự áp dụng luôn là sort, rồi skip, rồi limit.
+- **Cursor và `cursor.All`:** cursor đọc kết quả từng lô từ server. `All(ctx, &slice)` đọc hết, decode vào slice và đóng cursor.
+- **`CountDocuments`:** đếm document khớp filter. Dùng cùng filter với `Find` để `total` đúng với danh sách.
+- **Index:** cấu trúc phụ giúp tìm/sắp xếp theo field nhanh hơn, đổi lại ghi chậm hơn và tốn RAM (xem mục `EnsureIndexes` ở trên). Mỗi query list nên có index cho field sort/filter chính.
+- **Tie-breaker `_id`:** nhiều invoice có cùng `createdAt` hoặc `totalAmount`; nếu sort chỉ theo field đó thì thứ tự giữa chúng không cố định và một document có thể xuất hiện ở hai trang. Thêm `_id` (duy nhất) vào cuối sort để thứ tự ổn định.
+- **Whitelist sort:** client chỉ gửi tên API (`createdAt`, `updatedAt`, `totalAmount`); server tra trong một map để ra tên field Mongo. Tên lạ là 400. Không bao giờ đưa chuỗi của client thẳng vào `bson.D`.
+- **Regex injection / ReDoS:** nếu đưa chuỗi `q` của client vào regex, client có thể gửi `(` làm query lỗi hoặc một pattern phức tạp làm Mongo chạy rất lâu (ReDoS). `regexp.QuoteMeta` biến mọi ký tự đặc biệt thành chữ thường, nên `.*` chỉ khớp đúng chuỗi `.*`.
+
+### Làm gì
+
+- `repo.List(ctx, filter, sort, skip, limit)`: `CountDocuments` rồi `Find` (tuần tự, không song song; count và trang có thể lệch 1 nếu có insert xen giữa, chấp nhận được).
+- `buildFilter`: chỉ thêm điều kiện cho field client có gửi. `status` khớp bằng; `createdFrom`/`createdTo` thành `$gte`/`$lte` (cả hai đều gồm biên); `q` thành `$or` của hai regex không phân biệt hoa thường trên `client.name` và `client.email`.
+- Index mới `createdAt: -1` (sort mặc định + lọc khoảng ngày). `updatedAt`/`totalAmount` chưa có index: đủ nhanh ở quy mô học; thêm khi dữ liệu lớn.
+- Regex không neo đầu chuỗi (`ann` khớp `Hannah`) nên quét cả collection. Comment `shortcut:` trong code ghi giới hạn này; nâng lên text index hoặc Atlas Search khi dữ liệu lớn. Không dùng `$text` vì nó chỉ khớp theo từ, không khớp một phần từ.
+
+### Output thật (invoice cổng 18081, 7 invoice)
+
+```text
+GET /invoices                      -> 200 meta {page:1,limit:20,total:7,totalPages:1}
+GET /invoices?limit=2&page=2       -> 200 totalPages 4
+GET /invoices?page=99              -> 200 items: []
+sortBy=totalAmount&sortOrder=asc   -> 100 1000 2000 3000 4000 5000 6000
+sortBy=password                    -> 400 "sortBy "password" not allowed"
+q=ann (khớp Hannah và Ann)         -> total 2
+q=.* hoặc q=(                      -> 200, 0 item (không phải 500)
+createdFrom > createdTo            -> 400
+getIndexes()                       -> _id_, status_1, createdAt_-1
+```
+
+### Cần nhớ
+
+- `var items []Invoice` rỗng được JSON hóa thành `null`; dùng `[]Invoice{}` để ra `[]`.
+- Trang vượt quá cuối trả 200 với `items: []`, không phải 404.
+- Dùng `mongosh` kiểm tra: `db.invoice.getIndexes()`.

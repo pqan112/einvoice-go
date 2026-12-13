@@ -26,5 +26,6 @@ func New(ctx context.Context, deps *infra.Infra) (*Controller, error) {
 // Register adds the invoice routes to r.
 func Register(r gin.IRoutes, ctl *Controller) {
 	r.POST("/invoices", ctl.create)
+	r.GET("/invoices", ctl.list)
 	r.GET("/invoices/:id", ctl.get)
 }

@@ -1009,3 +1009,26 @@ Go diff: +35 / −13 (trong đó 18 dòng là file `infra.go` mới, phần lớ
 
 - Wiring tay + một struct gom hạ tầng đủ cho quy mô này; không cần DI framework.
 - Tên biến `deps`, không phải `infra`, để khỏi che tên package `infra`.
+
+## Commit 20b: query string, struct nhúng và `Page[T]`
+
+### Thuật ngữ (đọc trước)
+
+- **Query string binding:** `c.ShouldBindQuery(&q)` đọc `?page=2&limit=10` vào struct, theo tag `form:"tên"`. Khác `ShouldBindJSON` (đọc body JSON theo tag `json`).
+- **`default=` trong tag `form`:** `form:"page,default=1"` điền giá trị khi client không gửi. Chỉ chạy trong tag `form`; `binding:"min=1"` chạy sau khi đã điền default.
+- **Struct nhúng (embedding):** field không có tên (`listquery.Params` trong `ListInvoicesQuery`). Field và method được "đẩy lên": `q.Page` nghĩa là `q.Params.Page`. Gin bind cả field của struct nhúng, nên mỗi resource tự thêm filter riêng mà dùng chung phần phân trang.
+- **Con trỏ làm "tùy chọn":** `CreatedFrom *time.Time` là `nil` khi client không gửi tham số. Nhưng `?createdTo=` (rỗng) được Gin bind thành thời gian zero, không phải `nil`; service đổi cả hai về "không gửi" (`optionalTime`). Định dạng mặc định của Gin cho `time.Time` là RFC3339 (`2026-01-02T15:04:05Z`); dấu `+` trong URL phải viết `%2B`.
+- **Generic `Page[T any]`:** một struct dùng cho mọi loại item; `T` là kiểu item ở chỗ gọi, ví dụ `Page[invoiceapi.Invoice]`. Dùng ở đây vì giữ một định nghĩa cho invoice, product, user (xem `libs/listquery`).
+
+### Làm gì
+
+- `libs/listquery`: `Params` (page, limit, sortBy, sortOrder, q; có giới hạn trong tag `binding`), `Sort`, `Params.Skip()`, `Params.ResolveSort(allowed, defaultKey)`, `Meta`, `Page[T]`, `NewPage`. Thư viện không biết DB nào, nên Postgres (commit 22, 26) dùng lại được: map whitelist cho ra tên cột.
+- `GET /invoices`: controller bind query (lỗi thì bọc `apperr.ErrInvalid` thành 400), service kiểm tra `createdFrom <= createdTo` và sort key, repo truy vấn. Response giữ envelope: `data: {items, meta}`.
+- Quá giới hạn (`limit=1000`, `page=0`, `sortOrder=up`, `status=bogus`) là 400, không tự cắt về mức tối đa: tránh giấu lỗi của client.
+- `libs/invoiceapi` thêm `StatusSent`, `StatusPaid` để lọc theo status; code chưa set hai trạng thái này.
+- bff không có code mới: proxy `/api/invoices` giữ nguyên query string. Typed client + handler riêng cho list là việc của commit 20j.
+
+### Cần nhớ
+
+- Lỗi bind báo tên field Go (`ListInvoicesQuery.Params.Limit`), không phải tên query; chấp nhận ở giai đoạn này.
+- `NewPage` đổi slice `nil` thành `[]`, để JSON không ra `null`.

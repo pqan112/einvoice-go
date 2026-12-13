@@ -88,6 +88,84 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+    get:
+      tags: [invoices]
+      operationId: listInvoices
+      summary: List invoices with pagination, filters, search and sort.
+      parameters:
+        - name: page
+          in: query
+          description: Page number, starting at 1.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+        - name: limit
+          in: query
+          description: Items per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: sortBy
+          in: query
+          description: Sort field.
+          schema:
+            type: string
+            enum: [createdAt, updatedAt, totalAmount]
+            default: createdAt
+        - name: sortOrder
+          in: query
+          description: Sort direction.
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - name: q
+          in: query
+          description: Case-insensitive partial match on client name or email.
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          description: Only invoices with this status.
+          schema:
+            type: string
+            enum: [created, sent, paid]
+        - name: createdFrom
+          in: query
+          description: Created at or after this time (RFC3339; encode + as %2B).
+          schema:
+            type: string
+            format: date-time
+        - name: createdTo
+          in: query
+          description: Created at or before this time (RFC3339). Must not be before createdFrom.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: One page of invoices (items is [] past the last page).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceListResponse"
+        "400":
+          description: Invalid query (bad page, limit, sortBy, sortOrder, status, date or range).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /invoices/{id}:
     get:
       tags: [invoices]
@@ -239,6 +317,41 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/Invoice"
+    ListMeta:
+      type: object
+      required: [page, limit, total, totalPages]
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+    InvoiceList:
+      type: object
+      required: [items, meta]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invoice"
+        meta:
+          $ref: "#/components/schemas/ListMeta"
+    InvoiceListResponse:
+      type: object
+      required: [message, statusCode, data]
+      properties:
+        message:
+          type: string
+        statusCode:
+          type: integer
+        processId:
+          type: string
+        data:
+          $ref: "#/components/schemas/InvoiceList"
     ErrorResponse:
       type: object
       required: [message, statusCode]

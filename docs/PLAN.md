@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (20i xong, chờ commit).
-- **Commit tiếp theo:** 20b (list invoice: pagination, filter, search, sort). Sau đó: 20f, 20g, 20d hoặc 21.
+- **Commit đang làm:** chưa có (20b xong, chờ commit).
+- **Commit tiếp theo:** 20j (bff list invoice qua typed client + handler riêng, thay pass-through của 20b; sau 20b). Sau đó: 20f, 20g, 20d hoặc 21.
 
 ## Việc cần làm ở commit sau
 
@@ -54,6 +54,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Review list
 
+- Commit 20b: chưa kiểm tay: Swagger "Try it out" của GET list, restart invoice lần 2 (EnsureIndexes idempotent), biên inclusive của `createdFrom`/`createdTo`.
+
 - Commit 20i: tự chạy `go run ./services/invoice/cmd/invoice` (không air): POST/GET, Ctrl+C ("shutting down" → "stopped"). Coder chưa chạy live.
 
 - Xác nhận stack Go trước commit 03 (sqlc vs GORM, franz-go vs kafka-go). Đã chốt: Go thuần (ServeMux) trước, commit 18a đổi sang Gin, không dùng Fiber.
@@ -69,4 +71,5 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-13 — **Commit 19:** `libs/mongodb` (Connect + ping), invoice kết nối Mongo lúc khởi động, `docker-compose.provider.yml`, quy ước database layout trong architecture.md. Đã chạy thật (up, kết nối, Mongo tắt, URI rỗng); Ctrl+C chưa kiểm tra tay. Docs go/06 + lesson 19.
 - 2026-12-13 — **Commit 20:** module invoice layered (controller/service/repo/dto), `POST /invoices` + `GET /invoices/:id` trên Mongo, server tự tính tiền (int64), typed client map 404/400 sang `apperr`, Swagger chỉ còn trang bff (`RegisterSpec`). Đã thử tay trên Swagger; chưa có test. Docs go/06 + lesson 20.
 - 2026-12-13 — **Commit 20c (bỏ):** thử `samber/do/v2` cho invoice + bff, hoàn tác vì +217/-42 dòng so với ~10 dòng wiring tay (`do` không auto-wire). Giữ wiring tay; ghi trong rules, go/04 và lesson 20c.
+- 2026-12-13 — **Commit 20b:** `libs/listquery` (Params, Page[T], ResolveSort) + `GET /invoices` (page/limit, sort whitelist, filter status/ngày, search `q` escape regex, index `createdAt`); thêm `StatusSent`/`StatusPaid`; bff pass-through (typed client dời sang 20j). Đã curl thật; `make check` xanh. Docs go/04, go/06 + lesson 20b.
 - 2026-12-13 — **Commit 20i:** struct `infra.Infra{Logger, DB}` + `invoice.New(ctx, deps)`, thay 20c; Go +35/−13 (so với +217/−42 của samber/do). `make check` xanh, chưa chạy thật. Docs go/04 + lesson 20i.

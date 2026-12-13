@@ -4,14 +4,18 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
+	"github.com/pqan/einvoice/libs/apperr"
 	"github.com/pqan/einvoice/libs/invoiceapi"
+	"github.com/pqan/einvoice/libs/listquery"
 )
 
 // invoiceRepo is what the service needs from storage.
 type invoiceRepo interface {
 	Insert(ctx context.Context, inv *Invoice) error
 	FindByID(ctx context.Context, id string) (Invoice, error)
+	List(ctx context.Context, filter listFilter, sort listquery.Sort, skip, limit int64) ([]Invoice, int64, error)
 }
 
 type service struct {
@@ -74,6 +78,54 @@ func (s *service) Get(ctx context.Context, id string) (Invoice, error) {
 		return Invoice{}, fmt.Errorf("get invoice: %w", err)
 	}
 	return inv, nil
+}
+
+// invoiceSortFields maps the sortBy values clients may send to the Mongo field names.
+var invoiceSortFields = map[string]string{
+	"createdAt":   "createdAt",
+	"updatedAt":   "updatedAt",
+	"totalAmount": "totalAmount",
+}
+
+// List returns one page of invoices after checking the sort key and the date range.
+func (s *service) List(ctx context.Context, q ListInvoicesQuery) (listquery.Page[Invoice], error) {
+	// Gin binds an empty ?createdTo= to a zero time, not nil, so turn it back into "not sent".
+	q.CreatedFrom = optionalTime(q.CreatedFrom)
+	q.CreatedTo = optionalTime(q.CreatedTo)
+	if err := checkDateRange(q); err != nil {
+		return listquery.Page[Invoice]{}, err
+	}
+
+	sort, err := q.ResolveSort(invoiceSortFields, "createdAt")
+	if err != nil {
+		return listquery.Page[Invoice]{}, fmt.Errorf("list invoices: %w", err)
+	}
+
+	filter := listFilter{Status: q.Status, Q: q.Q, From: q.CreatedFrom, To: q.CreatedTo}
+	items, total, err := s.repo.List(ctx, filter, sort, q.Skip(), int64(q.Limit))
+	if err != nil {
+		return listquery.Page[Invoice]{}, fmt.Errorf("list invoices: %w", err)
+	}
+	return listquery.NewPage(items, q.Params, total), nil
+}
+
+// optionalTime returns nil for a nil or zero time.
+func optionalTime(t *time.Time) *time.Time {
+	if t == nil || t.IsZero() {
+		return nil
+	}
+	return t
+}
+
+// checkDateRange rejects createdFrom later than createdTo.
+func checkDateRange(q ListInvoicesQuery) error {
+	if q.CreatedFrom == nil || q.CreatedTo == nil {
+		return nil
+	}
+	if q.CreatedFrom.After(*q.CreatedTo) {
+		return fmt.Errorf("createdFrom is after createdTo: %w", apperr.ErrInvalid)
+	}
+	return nil
 }
 
 // vatOf is total * rate / 100 rounded half up, in integers (same formula as NestJS, no float).

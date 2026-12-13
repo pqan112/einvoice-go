@@ -3,5 +3,9 @@ package invoiceapi
 // Status is the invoice lifecycle state (NestJS InvoiceStatus, lowercase values).
 type Status string
 
-// StatusCreated is the state of a new invoice. SENT and PAID come with the features that set them.
-const StatusCreated Status = "created"
+// Lifecycle: created -> sent -> paid. Only StatusCreated is set by code today; the others are filterable.
+const (
+	StatusCreated Status = "created"
+	StatusSent    Status = "sent"
+	StatusPaid    Status = "paid"
+)
