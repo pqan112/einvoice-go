@@ -21,6 +21,7 @@ paths:
 - Goroutines: every goroutine has an owner and a way to stop (`errgroup`, context). No fire-and-forget.
 - No `interface{}`/`any` where a real type exists. Generics only when they remove real duplication.
 - MVC like a NestJS module, one folder per feature: `services/<svc>/internal/app/modules/<feature>/` with `handler.go` (controller: HTTP only), `service.go` (business rules, no `http` types), `repository.go` (database only), `dto.go`, and `<feature>.go` (module: constructors + `Register`). Handler calls service, service calls repository, never skip a layer. Gin does not give this structure; we build it by hand. Package names short, lowercase, no `util`/`common` junk drawers.
+- When a file imports a feature package from `modules/<feature>/` (module, and later service or repository), alias it with a role suffix so the call site shows where it comes from: `invoicemodule.Register(engine)`, `docsmodule.Spec`, `invoiceservice.New(...)`, `invoicerepo.New(...)`. Lowercase, no underscore. Not needed inside the package itself or for `libs/` packages.
 - Service-to-service HTTP calls: only through the typed client in `libs/<svc>-api`. Business code never builds `http.NewRequest` by hand.
 - Shared HTTP client config (timeouts, transport, headers, logging round-tripper) lives once in `libs/httpclient`. Never use `http.DefaultClient` (no timeout).
 - External providers (Stripe, Cloudinary): official SDK, no hand-written HTTP.

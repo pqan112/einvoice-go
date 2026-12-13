@@ -827,3 +827,11 @@ Cả bff (8080) và invoice (8081): `/health/liveness|readiness|startup` 200 `ap
 1. Đăng ký route lên interface (`gin.IRoutes`) thay vì kiểu cụ thể, để dùng được cho engine lẫn group.
 2. Route cụ thể của Gin thắng `NoRoute`; mux chỉ nhận phần còn lại.
 3. Với `c.Data` và `c.JSON`, status truyền thẳng vào lệnh ghi, không có pitfall status 404 của `NoRoute` như 18b.
+
+## Commit 18d: route invoice chuyển sang Gin, bỏ ServeMux
+
+- `:id` là path param của Gin (mux dùng `{id}`); đọc bằng `c.Param("id")`.
+- `engine.Group("/api")` gom route chung prefix, giống `@Controller('api')` ở NestJS.
+- `http.Handler` (như `ReverseProxy`) chạy trong Gin bằng `h.ServeHTTP(c.Writer, c.Request)` (helper `serve` ở bff `app.go`).
+- Gin panic khi wildcard `/invoices/*path` đứng cạnh `/invoices/:id`, nên path sâu đi qua `NoRoute` kiểm tra prefix. Nhớ `c.Status(200)` vì `NoRoute` đặt sẵn 404.
+- Sai method trả 404 thay vì 405 vì `HandleMethodNotAllowed` mặc định tắt.

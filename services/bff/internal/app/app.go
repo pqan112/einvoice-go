@@ -4,6 +4,7 @@ package app
 import (
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -13,8 +14,8 @@ import (
 	"github.com/pqan/einvoice/libs/invoiceapi"
 	"github.com/pqan/einvoice/libs/middlewares"
 	"github.com/pqan/einvoice/libs/openapi"
-	"github.com/pqan/einvoice/services/bff/internal/app/modules/docs"
-	"github.com/pqan/einvoice/services/bff/internal/app/modules/invoice"
+	docsmodule "github.com/pqan/einvoice/services/bff/internal/app/modules/docs"
+	invoicemodule "github.com/pqan/einvoice/services/bff/internal/app/modules/invoice"
 	"github.com/pqan/einvoice/services/bff/internal/config"
 )
 
@@ -24,35 +25,37 @@ const APIPrefix = "/api"
 // New returns the handler of the whole service.
 func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	client := httpclient.New(cfg.HTTPClient, logger)
-	invoiceProxy := invoice.New(cfg.InvoiceURL, client.Transport, logger)
+	invoiceProxy := invoicemodule.New(cfg.InvoiceURL, client.Transport, logger)
 
 	engine := gin.New()
 	health.Register(engine)
 
-	mux := http.NewServeMux()
+	api := engine.Group(APIPrefix)
 	if cfg.DocsEnabled {
 		// The browser only reaches bff (in Docker invoice is private, and a call to another port needs CORS),
 		// so bff forwards the invoice spec: /api/docs/invoice/openapi.yaml reaches invoice as /openapi.yaml.
 		invoiceDocs := APIPrefix + "/docs/invoice"
 		invoiceLink := openapi.Link{Name: "eInvoice invoice API", URL: invoiceDocs + "/openapi.yaml"}
-		openapi.Register(engine, APIPrefix, "eInvoice bff API", docs.Spec, invoiceLink)
-		mux.Handle("GET "+invoiceDocs+"/openapi.yaml", http.StripPrefix(invoiceDocs, invoiceProxy))
+		openapi.Register(engine, APIPrefix, "eInvoice bff API", docsmodule.Spec, invoiceLink)
+		api.GET("/docs/invoice/openapi.yaml", serve(http.StripPrefix(invoiceDocs, invoiceProxy)))
 	}
 
 	invoiceClient := invoiceapi.New(cfg.InvoiceURL, client)
-	// The method pattern is more specific than the "/api/invoices/" prefix below, so GET by id wins over the proxy.
-	mux.Handle("GET "+APIPrefix+"/invoices/{id}", invoice.GetInvoice(invoiceClient, logger))
+	api.GET("/invoices/:id", invoicemodule.GetInvoice(invoiceClient, logger))
 
 	// /api/invoices and /api/invoices/... reach invoice as /invoices and /invoices/...
-	mux.Handle(APIPrefix+"/invoices", http.StripPrefix(APIPrefix, invoiceProxy))
-	mux.Handle(APIPrefix+"/invoices/", http.StripPrefix(APIPrefix, invoiceProxy))
+	stripped := serve(http.StripPrefix(APIPrefix, invoiceProxy))
+	api.Any("/invoices", stripped)
 
-	// Gin owns health and docs; every other route still lives in the mux and is reached through NoRoute.
-	// Later commits move the remaining routes and middleware from the mux to Gin one by one.
+	// A wildcard route "/invoices/*path" next to "/invoices/:id" makes Gin panic, so deeper paths come through NoRoute.
 	engine.NoRoute(func(c *gin.Context) {
-		// Gin presets the status to 404 for NoRoute; reset it so a mux handler that never calls WriteHeader still replies 200.
+		if !strings.HasPrefix(c.Request.URL.Path, APIPrefix+"/invoices/") {
+			http.NotFound(c.Writer, c.Request)
+			return
+		}
+		// Gin presets the status to 404 for NoRoute; reset it so the proxy's own status is not overridden.
 		c.Status(http.StatusOK)
-		mux.ServeHTTP(c.Writer, c.Request)
+		stripped(c)
 	})
 
 	// Wrap from the inside out: engine, Recover, RequestLog, ProcessID.
@@ -61,4 +64,11 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	handler := filters.Recover(logger)(engine)
 	handler = middlewares.RequestLog(logger)(handler)
 	return middlewares.ProcessID(handler)
+}
+
+// serve adapts a net/http handler (the reverse proxy) to a Gin route.
+func serve(h http.Handler) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		h.ServeHTTP(c.Writer, c.Request)
+	}
 }

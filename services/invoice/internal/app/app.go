@@ -11,8 +11,8 @@ import (
 	"github.com/pqan/einvoice/libs/health"
 	"github.com/pqan/einvoice/libs/middlewares"
 	"github.com/pqan/einvoice/libs/openapi"
-	"github.com/pqan/einvoice/services/invoice/internal/app/modules/docs"
-	"github.com/pqan/einvoice/services/invoice/internal/app/modules/invoice"
+	docsmodule "github.com/pqan/einvoice/services/invoice/internal/app/modules/docs"
+	invoicemodule "github.com/pqan/einvoice/services/invoice/internal/app/modules/invoice"
 	"github.com/pqan/einvoice/services/invoice/internal/config"
 )
 
@@ -21,20 +21,12 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 	engine := gin.New()
 	health.Register(engine)
 	if cfg.DocsEnabled {
-		openapi.Register(engine, "", "eInvoice invoice API", docs.Spec)
+		openapi.Register(engine, "", "eInvoice invoice API", docsmodule.Spec)
 	}
 
-	mux := http.NewServeMux()
-	invoice.Register(mux)
+	invoicemodule.Register(engine)
 
-	// Gin owns health and docs; every other route still lives in the mux and is reached through NoRoute.
-	// Later commits move the remaining routes and middleware from the mux to Gin one by one.
-	engine.NoRoute(func(c *gin.Context) {
-		// Gin presets the status to 404 for NoRoute; reset it so a mux handler that never calls WriteHeader still replies 200.
-		c.Status(http.StatusOK)
-		mux.ServeHTTP(c.Writer, c.Request)
-	})
-
+	// Gin owns every route now; the middleware below still wraps the engine until 18e-18g move it into Gin.
 	// Wrap from the inside out: engine, Recover, RequestLog, ProcessID.
 	// ProcessID ends up outermost, so it runs first and the log line already sees the ID.
 	// Recover sits inside RequestLog, so a panic becomes a 500 that is still logged.
