@@ -2,6 +2,7 @@
 package app
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -20,15 +21,28 @@ import (
 // APIPrefix is the public prefix; bff strips it before forwarding.
 const APIPrefix = "/api"
 
+// maxBodyBytes caps a request body (1 MiB); a bigger one gets 413.
+const maxBodyBytes = 1 << 20
+
 // New returns the handler of the whole service.
-func New(cfg config.Config) http.Handler {
+func New(cfg config.Config) (http.Handler, error) {
 	client := httpclient.New(cfg.HTTPClient)
 	invoiceProxy := invoicemodule.New(cfg.InvoiceURL, client.Transport)
 
 	gin.SetMode(cfg.GinMode())
 	engine := gin.New()
-	// Order matters: ProcessID first, RequestLog next (sees the ID), Recover innermost so a panic still gets a logged 500.
-	engine.Use(middlewares.ProcessID(), middlewares.RequestLog(), filters.Recover())
+	// Order matters: ProcessID first, RequestLog next (sees the ID), Recover next so a panic still gets a logged 500,
+	// Errors inside RequestLog so the log line sees the final status; a panic skips Errors and reaches Recover.
+	engine.Use(
+		middlewares.ProcessID(),
+		middlewares.RequestLog(),
+		filters.Recover(),
+		filters.Errors(),
+		middlewares.BodyLimit(maxBodyBytes),
+	)
+	if err := filters.RegisterValidators(); err != nil {
+		return nil, fmt.Errorf("register validators: %w", err)
+	}
 	health.Register(engine)
 
 	if cfg.DocsEnabled {
@@ -56,7 +70,7 @@ func New(cfg config.Config) http.Handler {
 	// NoRoute takes a function that Gin calls for every request that matched no route.
 	engine.NoRoute(func(c *gin.Context) {
 		if !strings.HasPrefix(c.Request.URL.Path, APIPrefix+"/invoices/") {
-			http.NotFound(c.Writer, c.Request)
+			filters.NoRoute(c)
 			return
 		}
 		// Gin presets the status to 404 for NoRoute; reset it so the proxy's own status is not overridden.
@@ -64,7 +78,7 @@ func New(cfg config.Config) http.Handler {
 		stripped(c)
 	})
 
-	return engine
+	return engine, nil
 }
 
 // serve adapts a net/http handler (the reverse proxy) to a Gin route:

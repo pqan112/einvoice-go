@@ -82,6 +82,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Body larger than 1 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal error.
           content:
@@ -245,6 +251,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Body larger than 1 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
         "500":
           description: Internal error.
           content:
@@ -303,19 +315,31 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          maxLength: 200
+          description: Not blank (whitespace only is rejected).
         email:
           type: string
           format: email
+          maxLength: 254
         address:
           type: string
+          minLength: 1
+          maxLength: 500
+          description: Not blank (whitespace only is rejected).
     CreateItem:
       type: object
       required: [productId, name, quantity, unitPrice, vatRate]
       properties:
         productId:
           type: string
+          format: uuid
+          example: 0190c2f4-7b1e-7a3c-9d5e-3f2a1b4c5d6e
         name:
           type: string
+          minLength: 1
+          maxLength: 200
+          description: Not blank (whitespace only is rejected).
         quantity:
           type: integer
           format: int64
@@ -473,6 +497,20 @@ components:
           type: integer
         processId:
           type: string
+        errors:
+          type: array
+          description: Only on 400 validation errors; one entry per failed field.
+          items:
+            type: object
+            required: [field, rule]
+            properties:
+              field:
+                type: string
+                example: client.name
+              rule:
+                type: string
+                description: Validator tag that failed.
+                example: notblank
     HealthIndicator:
       type: object
       required: [status]

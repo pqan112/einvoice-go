@@ -1,2 +1,2 @@
-- [Go toolchain facts](go-toolchain-facts.md) — verified versions, go mod init, air go-tool + Windows TASKKILL, golangci-lint 2.15.0 embeds gofumpt (fmt no-op without config), Gin pitfalls
+- [Go toolchain facts](go-toolchain-facts.md) — verified versions, go mod init, air go-tool + Windows TASKKILL, golangci-lint 2.15.0 embeds gofumpt (fmt no-op without config), Gin pitfalls, c.Error/notblank/MaxBytesReader (20g)
 - [Planning environment](planning-environment.md) — memorygraph/graphify fallbacks, proxy version check, doc ownership

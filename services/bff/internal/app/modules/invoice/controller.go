@@ -1,12 +1,10 @@
 package invoice
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/pqan/einvoice/libs/apperr"
 	"github.com/pqan/einvoice/libs/dto"
 	"github.com/pqan/einvoice/libs/filters"
 	"github.com/pqan/einvoice/libs/invoiceapi"
@@ -18,7 +16,7 @@ func GetInvoice(client *invoiceapi.Client) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		inv, err := client.GetInvoice(c.Request.Context(), c.Param("id"))
 		if err != nil {
-			filters.WriteError(c, err)
+			_ = c.Error(err)
 			return
 		}
 		dto.WriteJSON(c, http.StatusOK, inv)
@@ -31,16 +29,13 @@ func ListInvoices(client *invoiceapi.Client) gin.HandlerFunc {
 	// Closure: keeps client; Gin calls it once per request.
 	return func(c *gin.Context) {
 		var q invoiceapi.ListQuery
-		if err := c.ShouldBindQuery(&q); err != nil {
-			// Two %w wrap both errors: errors.Is(bindErr, apperr.ErrInvalid) is true and the validator text stays in the message.
-			bindErr := fmt.Errorf("%w: %w", apperr.ErrInvalid, err)
-			filters.WriteError(c, bindErr)
+		if !filters.BindQuery(c, &q) {
 			return
 		}
 
 		page, err := client.ListInvoices(c.Request.Context(), q)
 		if err != nil {
-			filters.WriteError(c, err)
+			_ = c.Error(err)
 			return
 		}
 		dto.WriteJSON(c, http.StatusOK, page)
@@ -53,15 +48,13 @@ func CreateInvoice(client *invoiceapi.Client) gin.HandlerFunc {
 	// Closure: keeps client; Gin calls it once per request.
 	return func(c *gin.Context) {
 		var req invoiceapi.CreateInvoiceRequest
-		if err := c.ShouldBindJSON(&req); err != nil {
-			bindErr := fmt.Errorf("%w: %w", apperr.ErrInvalid, err)
-			filters.WriteError(c, bindErr)
+		if !filters.BindJSON(c, &req) {
 			return
 		}
 
 		inv, err := client.CreateInvoice(c.Request.Context(), req)
 		if err != nil {
-			filters.WriteError(c, err)
+			_ = c.Error(err)
 			return
 		}
 		dto.WriteJSON(c, http.StatusCreated, inv)
@@ -74,15 +67,13 @@ func EditInvoice(client *invoiceapi.Client) gin.HandlerFunc {
 	// Closure: keeps client; Gin calls it once per request.
 	return func(c *gin.Context) {
 		var req invoiceapi.EditInvoiceRequest
-		if err := c.ShouldBindJSON(&req); err != nil {
-			bindErr := fmt.Errorf("%w: %w", apperr.ErrInvalid, err)
-			filters.WriteError(c, bindErr)
+		if !filters.BindJSON(c, &req) {
 			return
 		}
 
 		inv, err := client.EditInvoice(c.Request.Context(), c.Param("id"), req)
 		if err != nil {
-			filters.WriteError(c, err)
+			_ = c.Error(err)
 			return
 		}
 		dto.WriteJSON(c, http.StatusOK, inv)
@@ -94,14 +85,12 @@ func DeleteInvoice(client *invoiceapi.Client) gin.HandlerFunc {
 	// Closure: keeps client; Gin calls it once per request.
 	return func(c *gin.Context) {
 		var q invoiceapi.DeleteQuery
-		if err := c.ShouldBindQuery(&q); err != nil {
-			bindErr := fmt.Errorf("%w: %w", apperr.ErrInvalid, err)
-			filters.WriteError(c, bindErr)
+		if !filters.BindQuery(c, &q) {
 			return
 		}
 
 		if err := client.DeleteInvoice(c.Request.Context(), c.Param("id"), q.Hard); err != nil {
-			filters.WriteError(c, err)
+			_ = c.Error(err)
 			return
 		}
 		c.Writer.WriteHeader(http.StatusNoContent)

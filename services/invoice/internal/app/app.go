@@ -16,12 +16,26 @@ import (
 	"github.com/pqan/einvoice/services/invoice/internal/infra"
 )
 
+// maxBodyBytes caps a request body (1 MiB); a bigger one gets 413.
+const maxBodyBytes = 1 << 20
+
 // New returns the handler of the whole service. deps is shared with every module (pointer, not a copy).
 func New(ctx context.Context, cfg config.Config, deps *infra.Infra) (http.Handler, error) {
 	gin.SetMode(cfg.GinMode())
 	engine := gin.New()
-	// Order matters: ProcessID first, RequestLog next (sees the ID), Recover innermost so a panic still gets a logged 500.
-	engine.Use(middlewares.ProcessID(), middlewares.RequestLog(), filters.Recover())
+	// Order matters: ProcessID first, RequestLog next (sees the ID), Recover next so a panic still gets a logged 500,
+	// Errors inside RequestLog so the log line sees the final status; a panic skips Errors and reaches Recover.
+	engine.Use(
+		middlewares.ProcessID(),
+		middlewares.RequestLog(),
+		filters.Recover(),
+		filters.Errors(),
+		middlewares.BodyLimit(maxBodyBytes),
+	)
+	engine.NoRoute(filters.NoRoute)
+	if err := filters.RegisterValidators(); err != nil {
+		return nil, fmt.Errorf("register validators: %w", err)
+	}
 	health.Register(engine)
 
 	invoiceHandler, err := invoicemodule.New(ctx, deps)

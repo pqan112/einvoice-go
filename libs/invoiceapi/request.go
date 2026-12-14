@@ -14,15 +14,15 @@ type EditInvoiceRequest struct {
 
 // ClientRequest is the customer of the invoice.
 type ClientRequest struct {
-	Name    string `json:"name" binding:"required"`
-	Email   string `json:"email" binding:"required,email"`
-	Address string `json:"address" binding:"required"`
+	Name    string `json:"name" binding:"required,notblank,max=200"`
+	Email   string `json:"email" binding:"required,email,max=254"`
+	Address string `json:"address" binding:"required,notblank,max=500"`
 }
 
 // ItemRequest is one line of the invoice.
 type ItemRequest struct {
-	ProductID string `json:"productId" binding:"required"`
-	Name      string `json:"name" binding:"required"`
+	ProductID string `json:"productId" binding:"required,uuid"`
+	Name      string `json:"name" binding:"required,notblank,max=200"`
 	Quantity  int64  `json:"quantity" binding:"gt=0,lte=1000000"`
 	UnitPrice int64  `json:"unitPrice" binding:"gte=0,lte=1000000000"`
 	VATRate   int64  `json:"vatRate" binding:"gte=0,lte=100"`

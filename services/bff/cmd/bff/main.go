@@ -33,9 +33,15 @@ func main() {
 	slog.SetDefault(logger)
 	addr := ":" + strconv.Itoa(cfg.Port)
 
+	handler, err := app.New(cfg)
+	if err != nil {
+		logger.Error("init app", "error", err)
+		os.Exit(1)
+	}
+
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           app.New(cfg),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

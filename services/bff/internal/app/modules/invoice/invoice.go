@@ -2,6 +2,7 @@
 package invoice
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httputil"
@@ -29,6 +30,12 @@ func New(target *url.URL, transport http.RoundTripper) *httputil.ReverseProxy {
 		},
 		// The default handler logs with the log package; use slog and answer 502 in the error envelope.
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
+			// The body limit failed the copy mid-stream: that is the client's fault (413), not an upstream outage.
+			var tooLarge *http.MaxBytesError
+			if errors.As(err, &tooLarge) {
+				filters.Write(w, r, http.StatusRequestEntityTooLarge, "request body too large")
+				return
+			}
 			slog.Error("proxy error",
 				"method", r.Method,
 				"path", r.URL.Path,

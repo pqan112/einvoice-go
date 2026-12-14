@@ -1062,3 +1062,31 @@ Phần trên giữ nguyên làm lịch sử. Sau đó đổi thêm một bước
 - Struct query chuyển thành `invoiceapi.ListQuery` (một hợp đồng cho bff bind, client gửi, invoice bind).
 - Route: `api.GET("/invoices", ...)` + `api.POST("/invoices", stripped)`. Không giữ `api.Any` vì Any gồm GET, Gin panic khi trùng route. POST và đường dẫn sâu hơn vẫn đi proxy.
 - `?limit=0` bị bff chặn: invoice không nhận request nào.
+
+## Commit 20g: một đường lỗi duy nhất
+
+### Thuật ngữ mới
+
+- **`c.Error(err)`**: handler Gin "ghi sổ" lỗi vào `c.Errors` rồi `return`; chưa viết response. Viết `_ = c.Error(err)` vì hàm trả về `*gin.Error` và errcheck không cho bỏ qua. Không bao giờ gọi `c.Error(nil)` (panic).
+- **`c.Errors`**: danh sách lỗi đã ghi sổ trong request này. Middleware đọc `c.Errors.Last().Err` sau `c.Next()`.
+- **Error middleware (`filters.Errors()`)**: chạy `c.Next()` (các handler bên trong chạy xong), rồi nếu có lỗi và chưa ghi response thì ghi envelope. Một chỗ map status và log 5xx, giống `AllExceptionFilter` của NestJS.
+- **`http.MaxBytesReader`**: bọc `Request.Body`; đọc quá `n` byte trả `*http.MaxBytesError`. `middlewares.BodyLimit(1<<20)` dùng nó, `statusOf` map lỗi này sang **413** (Request Entity Too Large: body quá lớn).
+- **Custom validator**: Gin dùng validator v10; `RegisterValidation("notblank", ...)` thêm luật riêng. `required` chấp nhận `"   "`, `notblank` thì không. Phải đăng ký trước lần bind đầu (tag được cache), nên `filters.RegisterValidators()` chạy trong `app.New`.
+- **`RegisterTagNameFunc`**: bảo validator báo tên field theo tag `json` (query: `form`), nên lỗi là `client.name` chứ không phải `Name`.
+
+### Luồng
+
+1. Thứ tự middleware: `ProcessID`, `RequestLog`, `Recover`, `Errors`, `BodyLimit`. `Errors` nằm trong `RequestLog` để log thấy status cuối. Panic đi xuyên qua `Errors` (không recover ở đó) tới `Recover`.
+2. Handler: `if !filters.BindJSON(c, &req) { return }`, lỗi service: `_ = c.Error(err); return`.
+3. `BindJSON/BindQuery` bọc lỗi bind thành `apperr.ErrInvalid` (400). Nếu là `validator.ValidationErrors` thì thành `*filters.ValidationError` kèm danh sách `{field, rule}`.
+4. Response lỗi validate: `{"message":"validation failed","statusCode":400,"processId":"...","errors":[{"field":"client.name","rule":"notblank"}]}`. Lỗi 400 khác (JSON hỏng, ObjectID sai) chỉ có `message`.
+5. Route không khớp: `filters.NoRoute` trả envelope 404 (bff và invoice).
+6. Body quá lớn qua proxy (đường dẫn sâu): `ReverseProxy` fail giữa chừng, `ErrorHandler` nhận `*http.MaxBytesError` và trả 413 thay vì 502.
+
+### Luật field (`libs/invoiceapi/request.go`)
+
+`client.name` `required,notblank,max=200`; `client.email` `required,email,max=254`; `client.address` `required,notblank,max=500`; `items[].productId` `required,uuid`; `items[].name` `required,notblank,max=200`. Body tối đa 1 MiB.
+
+### So sánh với bản NestJS
+
+`libs/filters/src/lib/all-exceptions.filter.ts` (một filter cho mọi lỗi) tương ứng `filters.Errors()`. NestJS (zod) chỉ có `min(1)`, không max, không uuid.
