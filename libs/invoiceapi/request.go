@@ -33,5 +33,10 @@ type ItemRequest struct {
 // DeleteQuery is the query string of DELETE /invoices/{id}. Hard true removes the document; false (default) only hides it.
 // Gin rejects a value that is not a bool (?hard=abc), so bff and invoice both answer 400.
 type DeleteQuery struct {
-	Hard bool `form:"hard"`
+	Hard bool `form:"hard" url:"hard,omitempty"`
+}
+
+// IDParam is the path parameter :id of /invoices/{id}. mongodb accepts a 24-char lowercase hex ObjectID.
+type IDParam struct {
+	ID string `uri:"id" binding:"required,mongodb"`
 }

@@ -102,10 +102,10 @@ var invoiceSortFields = map[string]string{
 // List returns one page of invoices after checking the sort key and the date range.
 func (s *service) List(ctx context.Context, q invoiceapi.ListQuery) (listquery.Page[Invoice], error) {
 	slog.DebugContext(ctx, "invoice.service list")
-	// Gin binds an empty ?createdTo= to a zero time, not nil, so turn it back into "not sent".
-	q.CreatedFrom = optionalTime(q.CreatedFrom)
-	q.CreatedTo = optionalTime(q.CreatedTo)
-	if err := checkDateRange(q); err != nil {
+	// A zero time (also from an empty ?createdTo=) means "not sent": the filter wants nil.
+	from := optionalTime(q.CreatedFrom)
+	to := optionalTime(q.CreatedTo)
+	if err := checkDateRange(from, to); err != nil {
 		return listquery.Page[Invoice]{}, err
 	}
 
@@ -114,7 +114,7 @@ func (s *service) List(ctx context.Context, q invoiceapi.ListQuery) (listquery.P
 		return listquery.Page[Invoice]{}, fmt.Errorf("list invoices: %w", err)
 	}
 
-	filter := listFilter{Status: q.Status, Q: q.Q, From: q.CreatedFrom, To: q.CreatedTo}
+	filter := listFilter{Status: q.Status, Q: q.Q, From: from, To: to}
 	items, total, err := s.repo.List(ctx, filter, sort, q.Skip(), int64(q.Limit))
 	if err != nil {
 		return listquery.Page[Invoice]{}, fmt.Errorf("list invoices: %w", err)
@@ -122,20 +122,20 @@ func (s *service) List(ctx context.Context, q invoiceapi.ListQuery) (listquery.P
 	return listquery.NewPage(items, q.Params, total), nil
 }
 
-// optionalTime returns nil for a nil or zero time.
-func optionalTime(t *time.Time) *time.Time {
-	if t == nil || t.IsZero() {
+// optionalTime returns nil for a zero time.
+func optionalTime(t time.Time) *time.Time {
+	if t.IsZero() {
 		return nil
 	}
-	return t
+	return &t
 }
 
 // checkDateRange rejects createdFrom later than createdTo.
-func checkDateRange(q invoiceapi.ListQuery) error {
-	if q.CreatedFrom == nil || q.CreatedTo == nil {
+func checkDateRange(from, to *time.Time) error {
+	if from == nil || to == nil {
 		return nil
 	}
-	if q.CreatedFrom.After(*q.CreatedTo) {
+	if from.After(*to) {
 		return fmt.Errorf("createdFrom is after createdTo: %w", apperr.ErrInvalid)
 	}
 	return nil

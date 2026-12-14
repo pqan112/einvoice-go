@@ -141,7 +141,7 @@ Hiện tại handler này chưa làm gì thêm ngoài chuyển tiếp, nên prox
 
 ## Commit 20j: ListInvoices và hàm generic `getJSON[T]`
 
-- **`ListQuery.Values() url.Values`:** client dựng query string từ struct có kiểu, không chuyển tiếp nguyên `RawQuery`. Bỏ qua giá trị rỗng và thời gian zero (Gin bind `?createdTo=` thành zero time, gửi "0001-01-01T00:00:00Z" sẽ lọc sai). Ngày dùng `time.RFC3339Nano`.
+- **Query string dựng từ struct có kiểu** (không chuyển tiếp nguyên `RawQuery`). Commit 20j viết tay `ListQuery.Values()`; commit 20m thay bằng `query.Values(q)` của go-querystring (xem mục Commit 20m bên dưới).
 - **`getJSON[T any](ctx, c, u, what)`:** hàm generic dùng chung cho `GetInvoice` (T = `Invoice`) và `ListInvoices` (T = `listquery.Page[Invoice]`). Là hàm thường, không phải method, vì method của Go không có type parameter riêng. Hành vi giữ nguyên: decode trước khi kiểm tra status, 404/400 map sang `apperr`.
 - `ListInvoices` copy URL (`listURL := *c.invoicesURL`) trước khi gán `RawQuery`, để không sửa URL dùng chung.
 
@@ -158,7 +158,7 @@ Hiện tại handler này chưa làm gì thêm ngoài chuyển tiếp, nên prox
 
 - `getJSON[T]` đổi thành `doJSON[T](ctx, c, method, u, body, what)`: một hàm cho mọi verb thay vì một hàm mỗi verb. `body` là `any` (chỉ chỗ này, vì GET gửi `nil`, PUT gửi `EditInvoiceRequest`); `nil` nghĩa là không gửi body.
 - Chấp nhận 200 và 204 là thành công; còn lại qua `statusError` (404, 400, 409 có sentinel, mã khác là lỗi chung).
-- Method mới: `EditInvoice(ctx, id, EditInvoiceRequest)` (PUT) và `DeleteInvoice(ctx, id, hard)` (DELETE). Query `hard=true` dựng bằng `url.Values` trên bản copy của URL, không nối chuỗi.
+- Method mới: `EditInvoice(ctx, id, EditInvoiceRequest)` (PUT) và `DeleteInvoice(ctx, id, hard)` (DELETE). Query `hard=true` dựng trên bản copy của URL, không nối chuỗi (từ commit 20m dùng `query.Values(DeleteQuery{Hard: hard})`).
 - Request type (`CreateInvoiceRequest`, `EditInvoiceRequest`, `ClientRequest`, `ItemRequest`, `DeleteQuery`) chuyển vào `libs/invoiceapi/request.go` vì bff cần để bind và gửi, invoice cần để bind: một nơi, không lệch giữa hai service.
 - bff có handler riêng cho POST, PUT và DELETE (như Get/List); chỉ đường dẫn sâu (`NoRoute`) còn đi qua proxy.
 - `CreateInvoice(ctx, CreateInvoiceRequest)` (POST): invoice trả 201, nên `doJSON` nhận cả 200 và 201 là thành công.
@@ -166,3 +166,24 @@ Hiện tại handler này chưa làm gì thêm ngoài chuyển tiếp, nên prox
 ### Q: Proxy có phải best practice không? (câu hỏi của bạn trong buổi học)
 
 Không sai, nhưng chỉ hợp khi bff chuyển nguyên request. Khi bff cần bind/validate, đổi dữ liệu, ghép nhiều service hay kiểm soát lỗi thì dùng handler riêng với typed client. Repo này đã chuyển hết các route `/api/invoices` sang handler riêng, proxy chỉ còn cho đường dẫn sâu.
+
+## Commit 20m: go-querystring thay `Values()` viết tay
+
+*(thêm ở commit 20m)*
+
+### Thuật ngữ (đọc trước)
+
+- **`google/go-querystring` (`query.Values(struct)`):** biến struct thành `url.Values` theo tag `url:"tên,omitempty"`. Giống chiều ngược của `ShouldBindQuery`: Gin đọc query vào struct, thư viện này ghi struct ra query. Struct nhúng (`listquery.Params`) được trải phẳng, không cần tag cho field nhúng.
+- **`omitempty` (tag `url`):** bỏ key khi giá trị zero. `time.Time` zero cũng bị bỏ (thư viện dùng `IsZero`).
+- **Tag `layout:"..."`:** định dạng thời gian khi encode. Mặc định là RFC3339 (mất nanosecond), nên đặt `2006-01-02T15:04:05.999999999Z07:00` để giống `time.RFC3339Nano` của bản cũ.
+
+### Làm gì
+
+- `libs/invoiceapi/invoiceapi.go`: xoá `ListQuery.Values()`. `ListInvoices` gọi `query.Values(q)`, lỗi bọc `fmt.Errorf("list invoices: encode query: %w", err)`. `DeleteInvoice` gọi `query.Values(DeleteQuery{Hard: hard})`; `Hard` là `url:"hard,omitempty"` nên `false` không gửi key.
+- `page`, `limit`, `sortOrder` **không** có `omitempty` (xem `libs/listquery/listquery.go`): giá trị 0 hợp lệ phải tới invoice để bị 400, không được bỏ im lặng rồi thành default.
+- `CreatedFrom`/`CreatedTo` đổi từ `*time.Time` sang `time.Time`. Lý do: `?createdTo=` làm Gin bind ra con trỏ trỏ vào thời gian zero; `omitempty` với con trỏ như vậy chưa kiểm chứng, nên dùng giá trị thường (zero = không gửi, đã đọc source `encode.go` xác nhận). Service đổi zero về nil bằng `optionalTime`, nên repo không đổi.
+- Đã thử trước khi sửa: output mặc định `limit=20&page=1&sortOrder=desc`, `Status` (string có tên) ra `status=paid`, nanosecond giữ qua tag `layout`.
+
+### Giới hạn
+
+Go không cho hằng trong struct tag: tên `page` xuất hiện ở `form:"page"` (server) và `url:"page"` (client). Cả hai nằm trên cùng một struct nên không lệch nhau.

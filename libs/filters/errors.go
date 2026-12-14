@@ -140,6 +140,12 @@ func BindJSON(c *gin.Context, obj any) bool {
 	return recordBindError(c, err)
 }
 
+// BindURI validates the path parameters (:id) into obj by their `uri` tags. Same contract as BindJSON.
+func BindURI(c *gin.Context, obj any) bool {
+	err := c.ShouldBindUri(obj)
+	return recordBindError(c, err)
+}
+
 // BindQuery decodes and validates the query string into obj. Same contract as BindJSON.
 func BindQuery(c *gin.Context, obj any) bool {
 	err := c.ShouldBindQuery(obj)
@@ -177,7 +183,7 @@ func fieldPath(fieldErr validator.FieldError) string {
 	return path
 }
 
-// RegisterValidators adds the "notblank" rule and makes validator report json/form tag names.
+// RegisterValidators adds the "notblank" rule and makes validator report json/form/uri tag names.
 // Call it once at startup, before the first bind (Gin caches struct tags on first use).
 func RegisterValidators() error {
 	// Engine returns any; for Gin's default validator it is a *validator.Validate.
@@ -193,9 +199,18 @@ func RegisterValidators() error {
 	return nil
 }
 
-// tagName is the name a field has on the wire: its json tag, else its form tag, else the Go name.
+// wireTagKeys are the struct tags that name a field on the wire, in lookup order.
+const (
+	tagJSON = "json"
+	tagForm = "form"
+	tagURI  = "uri"
+)
+
+var wireTagKeys = []string{tagJSON, tagForm, tagURI}
+
+// tagName is the name a field has on the wire: its json, form or uri tag, else the Go name.
 func tagName(field reflect.StructField) string {
-	for _, key := range []string{"json", "form"} {
+	for _, key := range wireTagKeys {
 		name, _, _ := strings.Cut(field.Tag.Get(key), ",")
 		if name != "" && name != "-" {
 			return name

@@ -9,8 +9,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strconv"
 	"time"
+
+	"github.com/google/go-querystring/query"
 
 	"github.com/pqan/einvoice/libs/apperr"
 	"github.com/pqan/einvoice/libs/dto"
@@ -50,37 +51,13 @@ type Invoice struct {
 
 // ListQuery is the query string of GET /invoices: bff binds it, the client sends it, invoice binds it again.
 type ListQuery struct {
-	// Embedded struct (no field name): its fields are promoted, so q.Page means q.Params.Page, and Gin binds them too.
+	// Embedded struct (no field name): its fields are promoted, so q.Page means q.Params.Page, and Gin and go-querystring (url tags) flatten them too.
 	listquery.Params
-	Status Status `form:"status" binding:"omitempty,oneof=created sent paid"`
-	// A pointer means "optional", but Gin binds an empty value (?createdTo=) to a zero time, so nil and zero both mean "not sent". Format is RFC3339, e.g. 2026-01-02T15:04:05Z.
-	CreatedFrom *time.Time `form:"createdFrom"`
-	CreatedTo   *time.Time `form:"createdTo"`
-}
-
-// Values has a value receiver (q ListQuery): it only reads q, so the copy is safe.
-// It builds the outgoing query string. Empty and zero values are skipped, so "0001-01-01T00:00:00Z" is never sent.
-func (q ListQuery) Values() url.Values {
-	values := url.Values{}
-	values.Set("page", strconv.Itoa(q.Page))
-	values.Set("limit", strconv.Itoa(q.Limit))
-	values.Set("sortOrder", q.SortOrder)
-	if q.SortBy != "" {
-		values.Set("sortBy", q.SortBy)
-	}
-	if q.Q != "" {
-		values.Set("q", q.Q)
-	}
-	if q.Status != "" {
-		values.Set("status", string(q.Status))
-	}
-	if q.CreatedFrom != nil && !q.CreatedFrom.IsZero() {
-		values.Set("createdFrom", q.CreatedFrom.Format(time.RFC3339Nano))
-	}
-	if q.CreatedTo != nil && !q.CreatedTo.IsZero() {
-		values.Set("createdTo", q.CreatedTo.Format(time.RFC3339Nano))
-	}
-	return values
+	Status Status `form:"status" url:"status,omitempty" binding:"omitempty,oneof=created sent paid"`
+	// Zero means "not sent" (also for ?createdTo=). Format is RFC3339, e.g. 2026-01-02T15:04:05Z.
+	// The layout tag keeps nanoseconds when the client sends the time; omitempty skips a zero time.
+	CreatedFrom time.Time `form:"createdFrom" url:"createdFrom,omitempty" layout:"2006-01-02T15:04:05.999999999Z07:00"`
+	CreatedTo   time.Time `form:"createdTo" url:"createdTo,omitempty" layout:"2006-01-02T15:04:05.999999999Z07:00"`
 }
 
 // Client calls the invoice service over HTTP.
@@ -107,8 +84,12 @@ func (c *Client) GetInvoice(ctx context.Context, id string) (Invoice, error) {
 // ListInvoices fetches one page of invoices. c is a pointer because one Client is shared and only read. The query is sent as typed values, never as a raw query string.
 func (c *Client) ListInvoices(ctx context.Context, q ListQuery) (listquery.Page[Invoice], error) {
 	// Copy the URL value: setting RawQuery on the copy leaves c.invoicesURL untouched.
+	values, err := query.Values(q)
+	if err != nil {
+		return listquery.Page[Invoice]{}, fmt.Errorf("list invoices: encode query: %w", err)
+	}
 	listURL := *c.invoicesURL
-	listURL.RawQuery = q.Values().Encode()
+	listURL.RawQuery = values.Encode()
 	return doJSON[listquery.Page[Invoice]](ctx, c, http.MethodGet, &listURL, nil, "list invoices")
 }
 
@@ -126,14 +107,14 @@ func (c *Client) EditInvoice(ctx context.Context, id string, req EditInvoiceRequ
 
 // DeleteInvoice soft-deletes an invoice, or removes it for good when hard is true. The invoice service answers 204 without a body.
 func (c *Client) DeleteInvoice(ctx context.Context, id string, hard bool) error {
-	deleteURL := *c.invoicesURL.JoinPath(url.PathEscape(id))
-	if hard {
-		query := url.Values{}
-		query.Set("hard", "true")
-		deleteURL.RawQuery = query.Encode()
+	values, err := query.Values(DeleteQuery{Hard: hard})
+	if err != nil {
+		return fmt.Errorf("delete invoice: encode query: %w", err)
 	}
+	deleteURL := *c.invoicesURL.JoinPath(url.PathEscape(id))
+	deleteURL.RawQuery = values.Encode()
 	// struct{} is the empty type: there is no "data" to decode on a 204.
-	_, err := doJSON[struct{}](ctx, c, http.MethodDelete, &deleteURL, nil, "delete invoice "+id)
+	_, err = doJSON[struct{}](ctx, c, http.MethodDelete, &deleteURL, nil, "delete invoice "+id)
 	return err
 }
 

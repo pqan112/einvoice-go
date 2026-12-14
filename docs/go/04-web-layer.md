@@ -1117,3 +1117,23 @@ Data T `json:"data"`
 ### So với NestJS
 
 `ResponseDto` của NestJS đi qua `JSON.stringify`: chỉ `undefined` bị bỏ, `0`/`false`/`""` giữ nguyên. Bỏ `omitempty` đưa Go về gần hành vi đó.
+
+## Commit 20m: bind path id bằng `uri` tag
+
+*(thêm ở commit 20m)*
+
+### Thuật ngữ (đọc trước)
+
+- **`ShouldBindUri` / tag `uri:"id"`:** Gin đọc path param (`/invoices/:id`) vào struct, như `ShouldBindJSON` đọc body. Bọc trong `filters.BindURI(c, &p)`, cùng kiểu lỗi với `BindJSON`/`BindQuery`.
+- **Tag `mongodb` của validator:** có sẵn, kiểm chuỗi hex 24 ký tự chữ thường (`^[a-f\d]{24}$`). Không cần validator `objectid` tự viết (sẽ kéo `bson` vào `libs/filters`).
+
+### Làm gì
+
+- `invoiceapi.IDParam{ID string `uri:"id" binding:"required,mongodb"`}` dùng ở cả bff và invoice. bff trả 400 ngay với id sai, không gọi sang invoice. `repo.parseID` vẫn giữ để đổi string sang `ObjectID`.
+- `filters.tagName` đọc thêm tag `uri` (các khoá là hằng `tagJSON`, `tagForm`, `tagURI` trong `wireTagKeys`), nên lỗi báo field `id`.
+- Thay đổi hành vi (đã đồng ý): id viết hoa nay bị 400; message đổi từ `invalid invoice id` thành `validation failed` + `errors:[{"field":"id","rule":"mongodb"}]`.
+- Khoảng ngày vẫn kiểm trong `service.checkDateRange`, không dùng `gtefield`: `gtefield` lỗi khi `CreatedFrom` rỗng mà `CreatedTo` có giá trị, trong khi filter "chỉ createdTo" hợp lệ.
+
+### So sánh với bản NestJS
+
+`@IsMongoId()` / `ParseObjectIdPipe` làm cùng việc.

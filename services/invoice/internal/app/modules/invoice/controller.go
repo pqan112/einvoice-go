@@ -45,7 +45,12 @@ func (ctl *Controller) create(c *gin.Context) {
 }
 
 func (ctl *Controller) get(c *gin.Context) {
-	inv, err := ctl.service.Get(c.Request.Context(), c.Param("id"))
+	var p invoiceapi.IDParam
+	if !filters.BindURI(c, &p) {
+		return
+	}
+
+	inv, err := ctl.service.Get(c.Request.Context(), p.ID)
 	if err != nil {
 		_ = c.Error(err)
 		return
@@ -54,12 +59,16 @@ func (ctl *Controller) get(c *gin.Context) {
 }
 
 func (ctl *Controller) edit(c *gin.Context) {
+	var p invoiceapi.IDParam
+	if !filters.BindURI(c, &p) {
+		return
+	}
 	var req invoiceapi.EditInvoiceRequest
 	if !filters.BindJSON(c, &req) {
 		return
 	}
 
-	inv, err := ctl.service.Edit(c.Request.Context(), c.Param("id"), req)
+	inv, err := ctl.service.Edit(c.Request.Context(), p.ID, req)
 	if err != nil {
 		_ = c.Error(err)
 		return
@@ -68,12 +77,16 @@ func (ctl *Controller) edit(c *gin.Context) {
 }
 
 func (ctl *Controller) delete(c *gin.Context) {
+	var p invoiceapi.IDParam
+	if !filters.BindURI(c, &p) {
+		return
+	}
 	var q invoiceapi.DeleteQuery
 	if !filters.BindQuery(c, &q) {
 		return
 	}
 
-	if err := ctl.service.Delete(c.Request.Context(), c.Param("id"), q.Hard); err != nil {
+	if err := ctl.service.Delete(c.Request.Context(), p.ID, q.Hard); err != nil {
 		_ = c.Error(err)
 		return
 	}

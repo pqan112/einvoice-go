@@ -9,13 +9,15 @@ import (
 )
 
 // Params are the query-string fields every list endpoint accepts.
-// "form" is the Gin query-string name, "default=" fills a missing value, "binding" validates it.
+// "form" is the Gin query-string name, "default=" fills a missing value, "binding" validates it,
+// "url" is the name go-querystring uses when the client sends the query.
+// Page, Limit and SortOrder have no omitempty: they are always sent, so a 0 reaches the server and gets a 400.
 type Params struct {
-	Page      int    `form:"page,default=1" binding:"min=1,max=100000"`
-	Limit     int    `form:"limit,default=20" binding:"min=1,max=100"`
-	SortBy    string `form:"sortBy" binding:"max=50"`
-	SortOrder string `form:"sortOrder,default=desc" binding:"oneof=asc desc"`
-	Q         string `form:"q" binding:"max=100"`
+	Page      int    `form:"page,default=1" url:"page" binding:"min=1,max=100000"`
+	Limit     int    `form:"limit,default=20" url:"limit" binding:"min=1,max=100"`
+	SortBy    string `form:"sortBy" url:"sortBy,omitempty" binding:"max=50"`
+	SortOrder string `form:"sortOrder,default=desc" url:"sortOrder" binding:"oneof=asc desc"`
+	Q         string `form:"q" url:"q,omitempty" binding:"max=100"`
 }
 
 // Sort is a resolved sort: a database field name taken from a whitelist, and a direction.

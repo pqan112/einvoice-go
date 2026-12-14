@@ -14,7 +14,12 @@ import (
 // client.GetInvoice is the method declared on *invoiceapi.Client (libs/invoiceapi); the client already knows invoice's URL.
 func GetInvoice(client *invoiceapi.Client) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		inv, err := client.GetInvoice(c.Request.Context(), c.Param("id"))
+		var p invoiceapi.IDParam
+		if !filters.BindURI(c, &p) {
+			return
+		}
+
+		inv, err := client.GetInvoice(c.Request.Context(), p.ID)
 		if err != nil {
 			_ = c.Error(err)
 			return
@@ -66,12 +71,16 @@ func CreateInvoice(client *invoiceapi.Client) gin.HandlerFunc {
 func EditInvoice(client *invoiceapi.Client) gin.HandlerFunc {
 	// Closure: keeps client; Gin calls it once per request.
 	return func(c *gin.Context) {
+		var p invoiceapi.IDParam
+		if !filters.BindURI(c, &p) {
+			return
+		}
 		var req invoiceapi.EditInvoiceRequest
 		if !filters.BindJSON(c, &req) {
 			return
 		}
 
-		inv, err := client.EditInvoice(c.Request.Context(), c.Param("id"), req)
+		inv, err := client.EditInvoice(c.Request.Context(), p.ID, req)
 		if err != nil {
 			_ = c.Error(err)
 			return
@@ -84,12 +93,16 @@ func EditInvoice(client *invoiceapi.Client) gin.HandlerFunc {
 func DeleteInvoice(client *invoiceapi.Client) gin.HandlerFunc {
 	// Closure: keeps client; Gin calls it once per request.
 	return func(c *gin.Context) {
+		var p invoiceapi.IDParam
+		if !filters.BindURI(c, &p) {
+			return
+		}
 		var q invoiceapi.DeleteQuery
 		if !filters.BindQuery(c, &q) {
 			return
 		}
 
-		if err := client.DeleteInvoice(c.Request.Context(), c.Param("id"), q.Hard); err != nil {
+		if err := client.DeleteInvoice(c.Request.Context(), p.ID, q.Hard); err != nil {
 			_ = c.Error(err)
 			return
 		}
