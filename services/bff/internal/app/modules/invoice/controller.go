@@ -46,3 +46,64 @@ func ListInvoices(client *invoiceapi.Client) gin.HandlerFunc {
 		dto.WriteJSON(c, http.StatusOK, page)
 	}
 }
+
+// CreateInvoice answers POST /api/invoices with 201. bff checks the shape of the body (binding tags);
+// invoice still owns the rules and bff repeats its error message.
+func CreateInvoice(client *invoiceapi.Client) gin.HandlerFunc {
+	// Closure: keeps client; Gin calls it once per request.
+	return func(c *gin.Context) {
+		var req invoiceapi.CreateInvoiceRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			bindErr := fmt.Errorf("%w: %w", apperr.ErrInvalid, err)
+			filters.WriteError(c, bindErr)
+			return
+		}
+
+		inv, err := client.CreateInvoice(c.Request.Context(), req)
+		if err != nil {
+			filters.WriteError(c, err)
+			return
+		}
+		dto.WriteJSON(c, http.StatusCreated, inv)
+	}
+}
+
+// EditInvoice answers PUT /api/invoices/{id}. bff checks the shape of the body (binding tags);
+// invoice owns the rules (only a created invoice can change) and bff repeats its 404/409 message.
+func EditInvoice(client *invoiceapi.Client) gin.HandlerFunc {
+	// Closure: keeps client; Gin calls it once per request.
+	return func(c *gin.Context) {
+		var req invoiceapi.EditInvoiceRequest
+		if err := c.ShouldBindJSON(&req); err != nil {
+			bindErr := fmt.Errorf("%w: %w", apperr.ErrInvalid, err)
+			filters.WriteError(c, bindErr)
+			return
+		}
+
+		inv, err := client.EditInvoice(c.Request.Context(), c.Param("id"), req)
+		if err != nil {
+			filters.WriteError(c, err)
+			return
+		}
+		dto.WriteJSON(c, http.StatusOK, inv)
+	}
+}
+
+// DeleteInvoice answers DELETE /api/invoices/{id}[?hard=true] with 204 and no body.
+func DeleteInvoice(client *invoiceapi.Client) gin.HandlerFunc {
+	// Closure: keeps client; Gin calls it once per request.
+	return func(c *gin.Context) {
+		var q invoiceapi.DeleteQuery
+		if err := c.ShouldBindQuery(&q); err != nil {
+			bindErr := fmt.Errorf("%w: %w", apperr.ErrInvalid, err)
+			filters.WriteError(c, bindErr)
+			return
+		}
+
+		if err := client.DeleteInvoice(c.Request.Context(), c.Param("id"), q.Hard); err != nil {
+			filters.WriteError(c, err)
+			return
+		}
+		c.Writer.WriteHeader(http.StatusNoContent)
+	}
+}

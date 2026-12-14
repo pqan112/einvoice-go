@@ -2,9 +2,11 @@
 package invoiceapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -97,7 +99,7 @@ func New(baseURL *url.URL, httpClient *http.Client) *Client {
 func (c *Client) GetInvoice(ctx context.Context, id string) (Invoice, error) {
 	// PathEscape keeps an id such as "a/b" inside one path segment.
 	invoiceURL := c.invoicesURL.JoinPath(url.PathEscape(id))
-	return getJSON[Invoice](ctx, c, invoiceURL, "get invoice "+id)
+	return doJSON[Invoice](ctx, c, http.MethodGet, invoiceURL, nil, "get invoice "+id)
 }
 
 // ListInvoices fetches one page of invoices. c is a pointer because one Client is shared and only read. The query is sent as typed values, never as a raw query string.
@@ -105,30 +107,82 @@ func (c *Client) ListInvoices(ctx context.Context, q ListQuery) (listquery.Page[
 	// Copy the URL value: setting RawQuery on the copy leaves c.invoicesURL untouched.
 	listURL := *c.invoicesURL
 	listURL.RawQuery = q.Values().Encode()
-	return getJSON[listquery.Page[Invoice]](ctx, c, &listURL, "list invoices")
+	return doJSON[listquery.Page[Invoice]](ctx, c, http.MethodGet, &listURL, nil, "list invoices")
 }
 
-// getJSON sends GET to u and decodes the invoice envelope. T is the type of "data" at the call site,
-// for example Invoice. c is a pointer because one Client is shared and only read. what names the call in error messages. It is a function, not a method,
-// because Go methods cannot have their own type parameters.
-func getJSON[T any](ctx context.Context, c *Client, u *url.URL, what string) (T, error) {
+// CreateInvoice creates an invoice from req (sent as the JSON body) and returns it. invoice answers 201.
+func (c *Client) CreateInvoice(ctx context.Context, req CreateInvoiceRequest) (Invoice, error) {
+	return doJSON[Invoice](ctx, c, http.MethodPost, c.invoicesURL, req, "create invoice")
+}
+
+// EditInvoice replaces the client and items of a created invoice and returns the updated invoice.
+// req is sent as the JSON body.
+func (c *Client) EditInvoice(ctx context.Context, id string, req EditInvoiceRequest) (Invoice, error) {
+	invoiceURL := c.invoicesURL.JoinPath(url.PathEscape(id))
+	return doJSON[Invoice](ctx, c, http.MethodPut, invoiceURL, req, "edit invoice "+id)
+}
+
+// DeleteInvoice soft-deletes an invoice, or removes it for good when hard is true. The invoice service answers 204 without a body.
+func (c *Client) DeleteInvoice(ctx context.Context, id string, hard bool) error {
+	deleteURL := *c.invoicesURL.JoinPath(url.PathEscape(id))
+	if hard {
+		query := url.Values{}
+		query.Set("hard", "true")
+		deleteURL.RawQuery = query.Encode()
+	}
+	// struct{} is the empty type: there is no "data" to decode on a 204.
+	_, err := doJSON[struct{}](ctx, c, http.MethodDelete, &deleteURL, nil, "delete invoice "+id)
+	return err
+}
+
+// encodeBody turns body into a JSON reader. A nil body gives a nil reader, so GET and DELETE send nothing.
+func encodeBody(what string, body any) (io.Reader, error) {
+	if body == nil {
+		return nil, nil
+	}
+	payload, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("invoiceapi: encode %s: %w", what, err)
+	}
+	return bytes.NewReader(payload), nil
+}
+
+// doJSON sends method to u and decodes the invoice envelope. T is the type of "data" at the call site,
+// for example Invoice. c is a pointer because one Client is shared and only read. what names the call in error messages.
+// body is JSON-encoded when it is not nil (any: PUT sends EditInvoiceRequest, GET and DELETE send nothing).
+// It is a function, not a method, because Go methods cannot have their own type parameters.
+func doJSON[T any](ctx context.Context, c *Client, method string, u *url.URL, body any, what string) (T, error) {
 	var zero T
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	bodyReader, err := encodeBody(what, body)
+	if err != nil {
+		return zero, err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), bodyReader)
 	if err != nil {
 		return zero, fmt.Errorf("invoiceapi: build request to %s: %w", what, err)
+	}
+	if bodyReader != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return zero, fmt.Errorf("invoiceapi: %s: %w", what, err)
 	}
-	// defer runs when getJSON returns; the body must be closed to give the connection back to the pool.
+	// defer runs when doJSON returns; the body must be closed to give the connection back to the pool.
 	defer func() { _ = resp.Body.Close() }()
+
+	// 204 No Content has no body, so there is nothing to decode.
+	if resp.StatusCode == http.StatusNoContent {
+		return zero, nil
+	}
 
 	// Decode before the status check: an error answer also has an envelope, and its message is what we repeat.
 	var envelope dto.Response[T]
 	decodeErr := json.NewDecoder(resp.Body).Decode(&envelope)
-	if resp.StatusCode != http.StatusOK {
+	// 200 for reads and edits, 201 for create.
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		return zero, statusError(what, resp.StatusCode, envelope.Message)
 	}
 	if decodeErr != nil {
@@ -153,7 +207,7 @@ func (e *upstreamError) Error() string {
 
 func (e *upstreamError) Unwrap() error { return e.sentinel }
 
-// statusError maps an upstream 404/400 to a domain error so bff answers 404/400 and not 500.
+// statusError maps an upstream 404/400/409 to a domain error so bff answers 404/400 and not 500.
 // The envelope message is best effort: a decode failure leaves it empty.
 func statusError(what string, status int, message string) error {
 	switch status {
@@ -161,6 +215,8 @@ func statusError(what string, status int, message string) error {
 		return &upstreamError{message: message, sentinel: apperr.ErrNotFound}
 	case http.StatusBadRequest:
 		return &upstreamError{message: message, sentinel: apperr.ErrInvalid}
+	case http.StatusConflict:
+		return &upstreamError{message: message, sentinel: apperr.ErrConflict}
 	default:
 		return fmt.Errorf("invoiceapi: %s: status %d: %s", what, status, message)
 	}

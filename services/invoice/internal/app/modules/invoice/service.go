@@ -15,6 +15,9 @@ import (
 type invoiceRepo interface {
 	Insert(ctx context.Context, inv *Invoice) error
 	FindByID(ctx context.Context, id string) (Invoice, error)
+	Update(ctx context.Context, id string, inv Invoice) (Invoice, error)
+	SoftDelete(ctx context.Context, id string) error
+	HardDelete(ctx context.Context, id string) error
 	List(ctx context.Context, filter listFilter, sort listquery.Sort, skip, limit int64) ([]Invoice, int64, error)
 }
 
@@ -27,7 +30,7 @@ func newService(repo invoiceRepo) *service {
 }
 
 // Create builds the invoice, computes every amount on the server and stores it as "created".
-func (s *service) Create(ctx context.Context, req CreateInvoiceRequest) (Invoice, error) {
+func (s *service) Create(ctx context.Context, req invoiceapi.CreateInvoiceRequest) (Invoice, error) {
 	slog.DebugContext(ctx, "invoice.service create")
 	items, totalAmount, vatAmount := s.buildItems(ctx, req.Items)
 	// Client(req.Client) is a type conversion: both structs have the same fields, so Go copies one into the other.
@@ -46,8 +49,39 @@ func (s *service) Create(ctx context.Context, req CreateInvoiceRequest) (Invoice
 	return inv, nil
 }
 
+// Edit replaces the client and items of a created invoice; amounts are recomputed on the server.
+// The repo refuses (404 / 409) when the invoice is missing, soft-deleted or no longer "created".
+func (s *service) Edit(ctx context.Context, id string, req invoiceapi.EditInvoiceRequest) (Invoice, error) {
+	slog.DebugContext(ctx, "invoice.service edit")
+	items, totalAmount, vatAmount := s.buildItems(ctx, req.Items)
+	// Client(req.Client) is a type conversion: same fields, tags are ignored.
+	client := Client(req.Client)
+
+	changes := Invoice{Client: client, Items: items, TotalAmount: totalAmount, VATAmount: vatAmount}
+	inv, err := s.repo.Update(ctx, id, changes)
+	if err != nil {
+		return Invoice{}, fmt.Errorf("edit invoice: %w", err)
+	}
+	return inv, nil
+}
+
+// Delete hides a created invoice (soft) or removes it for good (hard).
+func (s *service) Delete(ctx context.Context, id string, hard bool) error {
+	slog.DebugContext(ctx, "invoice.service delete")
+	if hard {
+		if err := s.repo.HardDelete(ctx, id); err != nil {
+			return fmt.Errorf("hard delete invoice: %w", err)
+		}
+		return nil
+	}
+	if err := s.repo.SoftDelete(ctx, id); err != nil {
+		return fmt.Errorf("delete invoice: %w", err)
+	}
+	return nil
+}
+
 // buildItems computes each line total and the invoice totals; the client total is never trusted.
-func (s *service) buildItems(ctx context.Context, reqItems []ItemRequest) ([]Item, int64, int64) {
+func (s *service) buildItems(ctx context.Context, reqItems []invoiceapi.ItemRequest) ([]Item, int64, int64) {
 	items := make([]Item, 0, len(reqItems))
 	var totalAmount, vatAmount int64
 	for _, in := range reqItems {

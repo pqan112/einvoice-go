@@ -175,3 +175,27 @@ getIndexes()                       -> _id_, status_1, createdAt_-1
 - `var items []Invoice` rỗng được JSON hóa thành `null`; dùng `[]Invoice{}` để ra `[]`.
 - Trang vượt quá cuối trả 200 với `items: []`, không phải 404.
 - Dùng `mongosh` kiểm tra: `db.invoice.getIndexes()`.
+
+## Commit 20l: update, soft delete, update có điều kiện
+
+### Thuật ngữ (đọc trước)
+
+- **Soft delete (xoá mềm):** không xoá document, chỉ ghi `deletedAt` (thời điểm xoá). Mọi query đọc thêm điều kiện "chưa xoá" nên document biến mất khỏi API nhưng vẫn còn trong Mongo. Đổi lại: phải nhớ thêm điều kiện ở mọi query. Hard delete (`DeleteOne`) xoá hẳn.
+- **Guard filter (filter bảo vệ):** filter của lệnh ghi chứa luôn điều kiện nghiệp vụ (`status: created`, chưa xoá). Kiểm tra và ghi là một thao tác nguyên tử của Mongo, nên không có khe hở giữa "đọc status" và "ghi" để request khác chen vào. Cách kém: `FindByID` rồi `UpdateOne` (status có thể đổi giữa hai lệnh).
+- **`FindOneAndUpdate` + `options.After`:** tìm một document theo filter, sửa, và trả document về trong cùng một lệnh. Mặc định trả bản TRƯỚC khi sửa; `SetReturnDocument(options.After)` trả bản SAU. Không khớp thì `Decode` trả `mongo.ErrNoDocuments`.
+- **Filter `nil` khớp field thiếu:** `bson.M{"deletedAt": nil}` khớp cả document có `deletedAt: null` lẫn document không có field đó. Nên document cũ (trước commit này) không cần backfill. Field Go là con trỏ `*time.Time` với tag `omitempty`: `nil` thì không ghi field.
+- **409 Conflict / 204 No Content:** 409 = request đúng dạng nhưng xung đột với trạng thái hiện tại (invoice đã `sent`). 204 = thành công, không có body (DELETE).
+
+### Làm gì
+
+- `repo.Update`: một lệnh `FindOneAndUpdate` với filter `{_id, status: "created", deletedAt: nil}`, `$set` client, items, totalAmount, vatAmount, updatedAt.
+- `repo.SoftDelete`: `UpdateOne` cùng guard filter, `$set deletedAt` + `updatedAt`. `MatchedCount == 0` nghĩa là không khớp.
+- `repo.HardDelete`: `DeleteOne` với `{_id, status: "created"}`, cố ý KHÔNG có `deletedAt: nil` để dọn được cả invoice đã xoá mềm.
+- `classifyMiss`: khi lệnh ghi không khớp gì, tra lại `findOne` để phân loại: không có (hoặc đã xoá mềm) là `ErrNotFound` (404), có nhưng status khác `created` là `ErrConflict` (409). Id sai dạng được chặn trước bởi `parseID` (400).
+- `FindByID` và `buildFilter` (list + count) thêm `deletedAt: nil`, nên get/list/`meta.total` không thấy invoice đã xoá mềm.
+
+### Cần nhớ
+
+- Xoá mềm lần hai trên cùng invoice là 404 (đã "không tồn tại" với API).
+- Chưa có index cho `deletedAt`: đủ ở quy mô học (comment trong plan, thêm khi dữ liệu lớn).
+- Kiểm tra: `db.invoice.find({deletedAt: {$exists: true}})` trong `mongosh`. Chưa chạy được ở lần viết doc này (không có Mongo), xem phần chưa kiểm chứng trong report.

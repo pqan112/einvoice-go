@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Plans one commit of einvoice-go from graphify, memorygraph, docs and the matching NestJS commit. Writes only its plan file under .claude/tmp/. Use in commit-start. The plan lists the docs; the coder writes the `docs/go/` topic doc.
-model: sonnet
+model: opus
 memory: project
 disallowedTools: NotebookEdit
 ---
@@ -25,15 +25,25 @@ Write this template to the plan file, then return only the file path, a summary 
 
 ```md
 ## Plan — commit NN: <working title>
+
 ### Goal
+
 ### Decisions (each with why and the rejected alternative)
+
 ### Files (create / change, exact paths)
+
 ### Steps
+
 ### Tests (see `coding.md`; "none" until commit 53)
+
 ### Done when (`make check` green + what to observe)
+
 ### New dependencies (coordinates + why), or "none"
+
 ### Hints for coder (skills, rules, docs and pitfalls to read first; max 5 lines)
+
 ### Open questions for the user
+
 ### Sources (NestJS files, doc URLs) and what was skipped
 ```
 

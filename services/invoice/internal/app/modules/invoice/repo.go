@@ -30,6 +30,8 @@ type Invoice struct {
 	Status      invoiceapi.Status `bson:"status"`
 	CreatedAt   time.Time         `bson:"createdAt"`
 	UpdatedAt   time.Time         `bson:"updatedAt"`
+	// DeletedAt is set by a soft delete. A pointer: nil means "not deleted" (the field is then absent in Mongo).
+	DeletedAt *time.Time `bson:"deletedAt,omitempty"`
 }
 
 // Client is the customer stored inside an invoice.
@@ -88,17 +90,42 @@ func (r *repo) Insert(ctx context.Context, inv *Invoice) error {
 	return nil
 }
 
-// FindByID returns apperr.ErrInvalid for a malformed id and apperr.ErrNotFound for a missing one.
-func (r *repo) FindByID(ctx context.Context, id string) (Invoice, error) {
-	slog.DebugContext(ctx, "invoice.repo find by id")
+// notDeleted matches documents with no deletedAt: a missing field or null both match nil, so old documents need no backfill.
+func notDeleted() bson.M {
+	return bson.M{"deletedAt": nil}
+}
+
+// parseID turns the hex id into an ObjectID; a malformed id is apperr.ErrInvalid and never reaches Mongo.
+func parseID(id string) (bson.ObjectID, error) {
 	oid, err := bson.ObjectIDFromHex(id)
 	if err != nil {
-		return Invoice{}, fmt.Errorf("invalid invoice id: %w", apperr.ErrInvalid)
+		return bson.ObjectID{}, fmt.Errorf("invalid invoice id: %w", apperr.ErrInvalid)
+	}
+	return oid, nil
+}
+
+// FindByID returns apperr.ErrInvalid for a malformed id and apperr.ErrNotFound for a missing or soft-deleted one.
+func (r *repo) FindByID(ctx context.Context, id string) (Invoice, error) {
+	slog.DebugContext(ctx, "invoice.repo find by id")
+	return r.findOne(ctx, id, false)
+}
+
+// findOne looks an invoice up by id. includeDeleted true also returns soft-deleted ones.
+func (r *repo) findOne(ctx context.Context, id string, includeDeleted bool) (Invoice, error) {
+	oid, err := parseID(id)
+	if err != nil {
+		return Invoice{}, err
 	}
 
+	// bson.M{"_id": oid} is the filter "_id equals oid".
+	filter := bson.M{"_id": oid}
+	if !includeDeleted {
+		filter["deletedAt"] = nil
+	}
+
+	// Decode(&inv) fills inv from the found document.
 	var inv Invoice
-	// bson.M{"_id": oid} is the filter "_id equals oid"; Decode(&inv) fills inv from the found document.
-	err = r.coll.FindOne(ctx, bson.M{"_id": oid}).Decode(&inv)
+	err = r.coll.FindOne(ctx, filter).Decode(&inv)
 	if errors.Is(err, mongo.ErrNoDocuments) {
 		return Invoice{}, fmt.Errorf("invoice %s: %w", id, apperr.ErrNotFound)
 	}
@@ -106,6 +133,91 @@ func (r *repo) FindByID(ctx context.Context, id string) (Invoice, error) {
 		return Invoice{}, fmt.Errorf("find invoice %s: %w", id, err)
 	}
 	return inv, nil
+}
+
+// editableFilter matches one invoice that may change: status created and not soft-deleted.
+// The check and the write are one Mongo operation, so no other request can change the status in between.
+func editableFilter(oid bson.ObjectID) bson.M {
+	return bson.M{"_id": oid, "status": invoiceapi.StatusCreated, "deletedAt": nil}
+}
+
+// Update replaces client, items and totals of a created invoice and returns the new document.
+// Only the editable fields of inv are used. apperr.ErrNotFound: no such (or soft-deleted) invoice; apperr.ErrConflict: not in status created.
+func (r *repo) Update(ctx context.Context, id string, inv Invoice) (Invoice, error) {
+	slog.DebugContext(ctx, "invoice.repo update")
+	oid, err := parseID(id)
+	if err != nil {
+		return Invoice{}, err
+	}
+
+	changes := bson.M{"$set": bson.M{
+		"client":      inv.Client,
+		"items":       inv.Items,
+		"totalAmount": inv.TotalAmount,
+		"vatAmount":   inv.VATAmount,
+		"updatedAt":   time.Now().UTC().Truncate(time.Millisecond),
+	}}
+	// After returns the document as it is after the update (the default is before).
+	opts := options.FindOneAndUpdate().SetReturnDocument(options.After)
+
+	var updated Invoice
+	err = r.coll.FindOneAndUpdate(ctx, editableFilter(oid), changes, opts).Decode(&updated)
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return Invoice{}, r.classifyMiss(ctx, id, false)
+	}
+	if err != nil {
+		return Invoice{}, fmt.Errorf("update invoice %s: %w", id, err)
+	}
+	return updated, nil
+}
+
+// SoftDelete hides a created invoice: it sets deletedAt and keeps the document.
+func (r *repo) SoftDelete(ctx context.Context, id string) error {
+	slog.DebugContext(ctx, "invoice.repo soft delete")
+	oid, err := parseID(id)
+	if err != nil {
+		return err
+	}
+
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	changes := bson.M{"$set": bson.M{"deletedAt": now, "updatedAt": now}}
+	result, err := r.coll.UpdateOne(ctx, editableFilter(oid), changes)
+	if err != nil {
+		return fmt.Errorf("soft delete invoice %s: %w", id, err)
+	}
+	if result.MatchedCount == 0 {
+		return r.classifyMiss(ctx, id, false)
+	}
+	return nil
+}
+
+// HardDelete removes a created invoice for good, also a soft-deleted one (so it can be purged).
+func (r *repo) HardDelete(ctx context.Context, id string) error {
+	slog.DebugContext(ctx, "invoice.repo hard delete")
+	oid, err := parseID(id)
+	if err != nil {
+		return err
+	}
+
+	// No deletedAt in this filter on purpose.
+	filter := bson.M{"_id": oid, "status": invoiceapi.StatusCreated}
+	result, err := r.coll.DeleteOne(ctx, filter)
+	if err != nil {
+		return fmt.Errorf("hard delete invoice %s: %w", id, err)
+	}
+	if result.DeletedCount == 0 {
+		return r.classifyMiss(ctx, id, true)
+	}
+	return nil
+}
+
+// classifyMiss explains why a guarded write matched nothing: no invoice (404) or an invoice that is not "created" (409).
+func (r *repo) classifyMiss(ctx context.Context, id string, includeDeleted bool) error {
+	inv, err := r.findOne(ctx, id, includeDeleted)
+	if err != nil {
+		return err
+	}
+	return fmt.Errorf("invoice %s is %s: only created invoices can be changed: %w", id, inv.Status, apperr.ErrConflict)
 }
 
 // listFilter is what the service asks for. Zero values (and nil pointers) mean "no filter".
@@ -153,7 +265,7 @@ func buildSort(sort listquery.Sort) bson.D {
 
 // buildFilter turns listFilter into a Mongo filter document; only the fields the client set are added.
 func buildFilter(f listFilter) bson.M {
-	mongoFilter := bson.M{}
+	mongoFilter := notDeleted()
 	if f.Status != "" {
 		mongoFilter["status"] = f.Status
 	}

@@ -144,3 +144,25 @@ Hiện tại handler này chưa làm gì thêm ngoài chuyển tiếp, nên prox
 - **`ListQuery.Values() url.Values`:** client dựng query string từ struct có kiểu, không chuyển tiếp nguyên `RawQuery`. Bỏ qua giá trị rỗng và thời gian zero (Gin bind `?createdTo=` thành zero time, gửi "0001-01-01T00:00:00Z" sẽ lọc sai). Ngày dùng `time.RFC3339Nano`.
 - **`getJSON[T any](ctx, c, u, what)`:** hàm generic dùng chung cho `GetInvoice` (T = `Invoice`) và `ListInvoices` (T = `listquery.Page[Invoice]`). Là hàm thường, không phải method, vì method của Go không có type parameter riêng. Hành vi giữ nguyên: decode trước khi kiểm tra status, 404/400 map sang `apperr`.
 - `ListInvoices` copy URL (`listURL := *c.invoicesURL`) trước khi gán `RawQuery`, để không sửa URL dùng chung.
+
+## Commit 20l: `doJSON`, body, 204, 409
+
+### Thuật ngữ (đọc trước)
+
+- **409 Conflict:** request hợp lệ nhưng xung đột với trạng thái hiện tại (sửa invoice đã `sent`). `statusError` ánh xạ 409 thành `apperr.ErrConflict`, nên bff trả lại 409 với đúng message của invoice thay vì 500.
+- **204 No Content:** thành công, không có body. `doJSON` thấy 204 thì trả giá trị zero, không decode (decode body rỗng sẽ lỗi `EOF`).
+- **Request body JSON:** `json.Marshal(body)` ra `[]byte`, bọc `bytes.NewReader` thành `io.Reader` cho `NewRequestWithContext`, và đặt header `Content-Type: application/json`. GET/DELETE không body: truyền `nil`.
+- **`struct{}`:** kiểu rỗng, không có field. `doJSON[struct{}]` dùng cho DELETE vì không có `data` để lấy ra.
+
+### Làm gì
+
+- `getJSON[T]` đổi thành `doJSON[T](ctx, c, method, u, body, what)`: một hàm cho mọi verb thay vì một hàm mỗi verb. `body` là `any` (chỉ chỗ này, vì GET gửi `nil`, PUT gửi `EditInvoiceRequest`); `nil` nghĩa là không gửi body.
+- Chấp nhận 200 và 204 là thành công; còn lại qua `statusError` (404, 400, 409 có sentinel, mã khác là lỗi chung).
+- Method mới: `EditInvoice(ctx, id, EditInvoiceRequest)` (PUT) và `DeleteInvoice(ctx, id, hard)` (DELETE). Query `hard=true` dựng bằng `url.Values` trên bản copy của URL, không nối chuỗi.
+- Request type (`CreateInvoiceRequest`, `EditInvoiceRequest`, `ClientRequest`, `ItemRequest`, `DeleteQuery`) chuyển vào `libs/invoiceapi/request.go` vì bff cần để bind và gửi, invoice cần để bind: một nơi, không lệch giữa hai service.
+- bff có handler riêng cho POST, PUT và DELETE (như Get/List); chỉ đường dẫn sâu (`NoRoute`) còn đi qua proxy.
+- `CreateInvoice(ctx, CreateInvoiceRequest)` (POST): invoice trả 201, nên `doJSON` nhận cả 200 và 201 là thành công.
+
+### Q: Proxy có phải best practice không? (câu hỏi của bạn trong buổi học)
+
+Không sai, nhưng chỉ hợp khi bff chuyển nguyên request. Khi bff cần bind/validate, đổi dữ liệu, ghép nhiều service hay kiểm soát lỗi thì dùng handler riêng với typed client. Repo này đã chuyển hết các route `/api/invoices` sang handler riêng, proxy chỉ còn cho đường dẫn sâu.

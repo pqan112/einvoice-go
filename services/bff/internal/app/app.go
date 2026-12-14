@@ -37,20 +37,20 @@ func New(cfg config.Config) http.Handler {
 
 	api := engine.Group(APIPrefix)
 	invoiceClient := invoiceapi.New(cfg.InvoiceURL, client)
+	api.POST("/invoices", invoicemodule.CreateInvoice(invoiceClient))
 	api.GET("/invoices", invoicemodule.ListInvoices(invoiceClient))
 	api.GET("/invoices/:id", invoicemodule.GetInvoice(invoiceClient))
+	api.PUT("/invoices/:id", invoicemodule.EditInvoice(invoiceClient))
+	api.DELETE("/invoices/:id", invoicemodule.DeleteInvoice(invoiceClient))
 
-	// Step 1: remove "/api" from the path, so /api/invoices/1 reaches invoice as /invoices/1.
+	// Step 1: remove "/api" from the path, so /api/invoices/1/pdf reaches invoice as /invoices/1/pdf.
 	// http.StripPrefix wants an http.Handler: an interface with one method, ServeHTTP(w, r).
 	// invoiceProxy (*httputil.ReverseProxy) has that method, so Go accepts it without "implements".
 	stripHandler := http.StripPrefix(APIPrefix, invoiceProxy)
 
 	// Step 2: Gin routes are func(*gin.Context), so wrap the net/http handler into one.
+	// The proxy now serves only the deeper paths below (NoRoute); every /api/invoices route above has its own handler.
 	stripped := serve(stripHandler)
-
-	// Step 3: register it. api is the route group "/api" (prefix added to every route of the group).
-	// Only POST is proxied here: GET /invoices has its own handler above, and Gin panics on a duplicate route (api.Any includes GET).
-	api.POST("/invoices", stripped)
 
 	// A wildcard route "/invoices/*path" next to "/invoices/:id" makes Gin panic, so deeper paths come through NoRoute.
 	// NoRoute takes a function that Gin calls for every request that matched no route.

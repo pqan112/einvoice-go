@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (20j xong, chờ commit).
-- **Commit tiếp theo:** 20l (invoice PUT/PATCH/DELETE: xóa mềm mặc định, `?hard=true` xóa cứng, bff gọi qua typed client). Sau đó: 20f, 20g, 20d hoặc 21.
+- **Commit đang làm:** chưa có (20l xong, chờ commit).
+- **Commit tiếp theo:** 20f. Sau đó: 20g, 20d hoặc 21.
 
 ## Việc cần làm ở commit sau
 
@@ -44,6 +44,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-10 — **Commit 10:** `libs/openapi.Register` nhận thêm `Link`; trang `/api/docs` của bff có dropdown bff | invoice (spec invoice proxy qua `/api/docs/invoice/openapi.yaml`); log URL docs lúc khởi động ở bff và invoice.
 
 - 2026-12-10 — **Commit 11:** `libs/httpx` (`ProcessID` + `RequestLog`) trong cả invoice và bff; process ID UUIDv7 đi suốt bff → invoice qua header `X-Process-Id` (bff proxy gắn ID, xóa header trùng ở response); một dòng log mỗi request. Không thêm dependency.
+- 2026-12-14 — **Commit 20l:** `PUT /invoices/:id` (`EditInvoiceRequest`, không có PATCH) và `DELETE` (xóa mềm mặc định, `?hard=true` xóa hẳn, 204), chỉ khi `created` (else 409); một filter guard + `classifyMiss`; bff gọi qua `doJSON` trong `libs/invoiceapi`. Cuối buổi chuyển cả `POST` sang typed client (`CreateInvoice`, `doJSON` nhận 201); proxy chỉ còn cho `NoRoute`. Docs go/05, go/06 + lesson 20l. Chưa chạy live.
 - 2026-12-12 — **Commit 18c:** health và docs đăng ký lên Gin (`gin.IRoutes`, `c.JSON`/`c.Data`), mux chỉ còn route invoice và proxy. Docs go/04 + lesson 18c.
 - 2026-12-12 — **Commit 18b:** `gin.New()` bọc mux cũ qua `NoRoute` ở bff và invoice (gin v1.12.0); gặp pitfall NoRoute đặt sẵn status 404. Docs go/04 + lesson 18b.
 - 2026-12-12 — **Commit 18a:** docs hướng dẫn Gin từ đầu (`docs/setup/gin-from-scratch.md`), trả lời `internal/` ở go/02; tách Gin thành 18a–18g, bỏ 20a (layered ngay ở 20).
@@ -53,6 +54,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-12 — **Commit 15:** `libs/httpclient` (`Config` + `New`, timeout/dial/pool qua env), bff tạo client một lần, typed client và reverse proxy dùng chung Transport. Docs go/05 + lesson 15.
 
 ## Review list
+
+- Commit 20l: chưa chạy live (Docker tắt): PUT recompute, 400/404/409, DELETE 204, xóa mềm ẩn khỏi get/list/`meta.total`, `?hard=true` xóa cả doc đã xóa mềm. Kiểm `bson.M{"deletedAt": nil}` khớp doc cũ không có field. POST qua bff: tạo phải ra 201 và body bff giống trước (typed client thay proxy). Sau reviewer FAIL chỉ sửa comment + `c.Status(204)` nên chưa chạy lại reviewer. `.claude/agents/planner.md` đã sửa từ trước, đừng add chung với 20l.
 
 - Commit 20j: chưa chạy live (`make run-all` + curl ở mục Quan sát của lesson). Chưa kiểm `?createdTo=` rỗng không lọc nhầm.
 

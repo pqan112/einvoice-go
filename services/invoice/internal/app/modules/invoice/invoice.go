@@ -28,4 +28,6 @@ func Register(r gin.IRoutes, ctl *Controller) {
 	r.POST("/invoices", ctl.create)
 	r.GET("/invoices", ctl.list)
 	r.GET("/invoices/:id", ctl.get)
+	r.PUT("/invoices/:id", ctl.edit)
+	r.DELETE("/invoices/:id", ctl.delete)
 }

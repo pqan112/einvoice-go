@@ -203,6 +203,98 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+    put:
+      tags: [invoices]
+      operationId: editInvoice
+      summary: Replace the client and items of a created invoice (amounts recomputed by the server).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 24-character hex ObjectId.
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditInvoiceRequest"
+      responses:
+        "200":
+          description: The updated invoice.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceResponse"
+        "400":
+          description: Malformed id or invalid body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No invoice with this id (or it is soft-deleted).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "Invoice is not in status created (e.g. invoice 665f is sent: only created invoices can be changed)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags: [invoices]
+      operationId: deleteInvoice
+      summary: Delete a created invoice. Soft by default (hidden from get and list); hard=true removes the document.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 24-character hex ObjectId.
+          schema:
+            type: string
+        - name: hard
+          in: query
+          description: true removes the document for good, also a soft-deleted one. Default false.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "204":
+          description: Deleted. No body.
+        "400":
+          description: Malformed id or hard is not a boolean.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No invoice with this id (soft delete of an already soft-deleted invoice is also 404).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Invoice is not in status created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     ClientInfo:
@@ -246,6 +338,18 @@ components:
           format: int64
           description: Accepted for NestJS compatibility and ignored; the server computes unitPrice * quantity.
     CreateInvoiceRequest:
+      type: object
+      required: [client, items]
+      properties:
+        client:
+          $ref: "#/components/schemas/ClientInfo"
+        items:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/CreateItem"
+    EditInvoiceRequest:
       type: object
       required: [client, items]
       properties:
