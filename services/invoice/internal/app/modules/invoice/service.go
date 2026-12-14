@@ -28,6 +28,7 @@ func newService(repo invoiceRepo) *service {
 
 // Create builds the invoice, computes every amount on the server and stores it as "created".
 func (s *service) Create(ctx context.Context, req CreateInvoiceRequest) (Invoice, error) {
+	slog.DebugContext(ctx, "invoice.service create")
 	items, totalAmount, vatAmount := s.buildItems(ctx, req.Items)
 	// Client(req.Client) is a type conversion: both structs have the same fields, so Go copies one into the other.
 	client := Client(req.Client)
@@ -53,7 +54,7 @@ func (s *service) buildItems(ctx context.Context, reqItems []ItemRequest) ([]Ite
 		// TODO(commit 22): validate that productId exists (call the product service); NestJS skips this check.
 		total := in.UnitPrice * in.Quantity
 		if in.Total != 0 && in.Total != total {
-			slog.DebugContext(ctx, "client total ignored", "at", "invoice.service", "productId", in.ProductID)
+			slog.DebugContext(ctx, "invoice.service client total ignored", "productId", in.ProductID)
 		}
 
 		items = append(items, Item{
@@ -72,6 +73,7 @@ func (s *service) buildItems(ctx context.Context, reqItems []ItemRequest) ([]Ite
 
 // Get returns one invoice by id.
 func (s *service) Get(ctx context.Context, id string) (Invoice, error) {
+	slog.DebugContext(ctx, "invoice.service get")
 	inv, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return Invoice{}, fmt.Errorf("get invoice: %w", err)
@@ -88,6 +90,7 @@ var invoiceSortFields = map[string]string{
 
 // List returns one page of invoices after checking the sort key and the date range.
 func (s *service) List(ctx context.Context, q ListInvoicesQuery) (listquery.Page[Invoice], error) {
+	slog.DebugContext(ctx, "invoice.service list")
 	// Gin binds an empty ?createdTo= to a zero time, not nil, so turn it back into "not sent".
 	q.CreatedFrom = optionalTime(q.CreatedFrom)
 	q.CreatedTo = optionalTime(q.CreatedTo)

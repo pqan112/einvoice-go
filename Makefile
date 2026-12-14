@@ -10,7 +10,7 @@ COMPOSE := docker compose -f docker-compose.provider.yml
 comma := ,
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor build vet lint fmt check tidy bins dev run-invoice run-bff up down ps logs kill stop hooks
+.PHONY: help doctor build vet lint fmt check tidy bins dev run-invoice run-bff run-all up down ps logs kill stop hooks
 
 help:
 	@$(info Usage: make target)
@@ -26,6 +26,7 @@ help:
 	@$(info   dev           invoice with hot reload$(comma) go tool air)
 	@$(info   run-invoice   go run invoice$(comma) port 8081)
 	@$(info   run-bff       go run bff$(comma) port 8080)
+	@$(info   run-all       run invoice and bff together with colored logs$(comma) Ctrl+C stops both)
 	@$(info   bins          build bin/invoice.exe and bin/bff.exe)
 	@$(info Infra)
 	@$(info   up            provider compose up -d)
@@ -65,6 +66,10 @@ run-invoice:
 
 run-bff:
 	go run $(BFF)
+
+# -j2 runs the two targets at the same time (without it make would wait for invoice to exit before bff).
+run-all:
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-all.ps1
 
 bins:
 	go build -o bin/invoice.exe $(INVOICE)

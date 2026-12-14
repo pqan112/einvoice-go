@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"time"
 
@@ -74,6 +75,7 @@ func (r *repo) EnsureIndexes(ctx context.Context) error {
 // Insert sets the id and both timestamps, then stores inv.
 // inv is a pointer so the caller sees the id and timestamps that Insert filled in.
 func (r *repo) Insert(ctx context.Context, inv *Invoice) error {
+	slog.DebugContext(ctx, "invoice.repo insert")
 	// Mongo stores milliseconds; truncating keeps the POST response equal to a later GET.
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	inv.ID = bson.NewObjectID()
@@ -88,6 +90,7 @@ func (r *repo) Insert(ctx context.Context, inv *Invoice) error {
 
 // FindByID returns apperr.ErrInvalid for a malformed id and apperr.ErrNotFound for a missing one.
 func (r *repo) FindByID(ctx context.Context, id string) (Invoice, error) {
+	slog.DebugContext(ctx, "invoice.repo find by id")
 	oid, err := bson.ObjectIDFromHex(id)
 	if err != nil {
 		return Invoice{}, fmt.Errorf("invalid invoice id: %w", apperr.ErrInvalid)
@@ -116,6 +119,7 @@ type listFilter struct {
 // List returns one page of invoices and the total number of invoices matching the filter.
 // Count and page are two separate calls, so a concurrent insert can make them differ by one; that is acceptable here.
 func (r *repo) List(ctx context.Context, filter listFilter, sort listquery.Sort, skip, limit int64) ([]Invoice, int64, error) {
+	slog.DebugContext(ctx, "invoice.repo list")
 	mongoFilter := buildFilter(filter)
 
 	total, err := r.coll.CountDocuments(ctx, mongoFilter)

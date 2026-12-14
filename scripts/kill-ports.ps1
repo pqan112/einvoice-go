@@ -6,11 +6,11 @@ foreach ($port in $Ports) {
     $pids = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty OwningProcess -Unique
     if (-not $pids) {
-        Write-Host "port $port: nothing listening"
+        Write-Host "port ${port}: nothing listening"
         continue
     }
     foreach ($p in $pids) {
-        Write-Host "port $port: killing pid $p"
+        Write-Host "port ${port}: killing pid $p"
         taskkill /F /T /PID $p | Out-Null
     }
 }
