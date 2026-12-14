@@ -15,7 +15,8 @@ type Response[T any] struct {
 	Message    string `json:"message"`
 	StatusCode int    `json:"statusCode"`
 	ProcessID  string `json:"processId,omitempty"`
-	Data       T      `json:"data,omitempty"`
+	// No omitempty: it would drop zero values (0, false, "", empty slice) of T.
+	Data T `json:"data"`
 }
 
 // Write encodes body as JSON with the given status, without the envelope.

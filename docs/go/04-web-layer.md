@@ -505,7 +505,7 @@ httpx.WriteJSON(w, r, http.StatusOK, invoice) // handler gọi một dòng
 - **Generic** (`[T any]`): `Data` mang đúng kiểu từng endpoint, không phải `any`. Compiler suy ra `T` từ đối số `data`.
 - **So với NestJS** (`libs/interface/src/lib/response.dto.ts`): NestJS gắn interceptor chạy tự động quanh controller; Go không có, nên handler gọi `WriteJSON` tường minh. Ít "phép màu" hơn, nhưng handler phải nhớ gọi.
 - Thứ tự ghi response: set header → `WriteHeader` → ghi body. Header set sau `WriteHeader` bị bỏ qua.
-- `omitempty` với `Data T`: giá trị zero của kiểu cơ bản (0, "", false) bị bỏ khỏi JSON; struct thì luôn xuất hiện.
+- `omitempty` với `Data T`: giá trị zero của kiểu cơ bản (0, "", false) bị bỏ khỏi JSON; struct thì luôn xuất hiện. *(Đã sửa ở commit 20h: xem cuối file.)*
 
 ## Commit 12a: cấu trúc thư mục
 
@@ -1090,3 +1090,30 @@ Phần trên giữ nguyên làm lịch sử. Sau đó đổi thêm một bước
 ### So sánh với bản NestJS
 
 `libs/filters/src/lib/all-exceptions.filter.ts` (một filter cho mọi lỗi) tương ứng `filters.Errors()`. NestJS (zod) chỉ có `min(1)`, không max, không uuid.
+
+## Commit 20h: giữ zero-value trong envelope, air theo dõi `.env`
+
+*(thêm ở commit 20h)*
+
+### `omitempty` bỏ field khi giá trị rỗng
+
+`omitempty` là tag của `encoding/json`: field có giá trị rỗng thì không xuất hiện trong JSON. Rỗng gồm `0`, `false`, `""`, slice/map nil hoặc rỗng, pointer nil. Struct không bao giờ bị coi là rỗng.
+
+`libs/dto/response.go` trước đó có `Data T json:"data,omitempty"`. Nếu một endpoint trả `0` hoặc `false`, response mất field `data` và client không phân biệt được "data là 0" với "không có data". Giờ tag là `json:"data"`:
+
+```go
+// No omitempty: it would drop zero values (0, false, "", empty slice) of T.
+Data T `json:"data"`
+```
+
+- `ProcessID` vẫn giữ `omitempty`: chuỗi rỗng ở đó nghĩa là "không có".
+- Khác biệt còn lại: data nil (pointer/slice/map nil) giờ ra `"data": null` thay vì vắng field. Hiện chưa route nào trả nil; `invoiceapi` giải mã `null` thành zero value của `T`.
+- Với caller hiện tại (toàn struct) hành vi không đổi.
+
+### `.air.toml` theo dõi `.env`
+
+`include_ext` của air quyết định đuôi file nào kích hoạt build lại. Thiếu `env` thì sửa `.env` không restart service (pitfall của commit 07). Giờ: `include_ext = ["go", "yaml", "env"]`. Air so khớp theo `filepath.Ext`, và `.env` cho ra `env`.
+
+### So với NestJS
+
+`ResponseDto` của NestJS đi qua `JSON.stringify`: chỉ `undefined` bị bỏ, `0`/`false`/`""` giữ nguyên. Bỏ `omitempty` đưa Go về gần hành vi đó.
