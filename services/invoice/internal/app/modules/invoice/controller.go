@@ -30,83 +30,84 @@ func newController(service invoiceService) *Controller {
 	return &Controller{service: service}
 }
 
-func (ctl *Controller) create(c *gin.Context) {
-	var req invoiceapi.CreateInvoiceRequest
-	if !filters.BindJSON(c, &req) {
-		return
+func (ctl *Controller) create(c *gin.Context) error {
+	// Bind[T]: T is the type argument; c.ShouldBindJSON is a method value bound to c (passed, not called).
+	req, err := filters.Bind[invoiceapi.CreateInvoiceRequest](c.ShouldBindJSON)
+	if err != nil {
+		return err
 	}
 
 	inv, err := ctl.service.Create(c.Request.Context(), req)
 	if err != nil {
-		_ = c.Error(err)
-		return
+		return err
 	}
 	dto.WriteJSON(c, http.StatusCreated, toResponse(inv))
+	return nil
 }
 
-func (ctl *Controller) get(c *gin.Context) {
-	var p invoiceapi.IDParam
-	if !filters.BindURI(c, &p) {
-		return
+func (ctl *Controller) get(c *gin.Context) error {
+	p, err := filters.Bind[invoiceapi.IDParam](c.ShouldBindUri)
+	if err != nil {
+		return err
 	}
 
 	inv, err := ctl.service.Get(c.Request.Context(), p.ID)
 	if err != nil {
-		_ = c.Error(err)
-		return
+		return err
 	}
 	dto.WriteJSON(c, http.StatusOK, toResponse(inv))
+	return nil
 }
 
-func (ctl *Controller) edit(c *gin.Context) {
-	var p invoiceapi.IDParam
-	if !filters.BindURI(c, &p) {
-		return
+func (ctl *Controller) edit(c *gin.Context) error {
+	p, err := filters.Bind[invoiceapi.IDParam](c.ShouldBindUri)
+	if err != nil {
+		return err
 	}
-	var req invoiceapi.EditInvoiceRequest
-	if !filters.BindJSON(c, &req) {
-		return
+	req, err := filters.Bind[invoiceapi.EditInvoiceRequest](c.ShouldBindJSON)
+	if err != nil {
+		return err
 	}
 
 	inv, err := ctl.service.Edit(c.Request.Context(), p.ID, req)
 	if err != nil {
-		_ = c.Error(err)
-		return
+		return err
 	}
 	dto.WriteJSON(c, http.StatusOK, toResponse(inv))
+	return nil
 }
 
-func (ctl *Controller) delete(c *gin.Context) {
-	var p invoiceapi.IDParam
-	if !filters.BindURI(c, &p) {
-		return
+func (ctl *Controller) delete(c *gin.Context) error {
+	p, err := filters.Bind[invoiceapi.IDParam](c.ShouldBindUri)
+	if err != nil {
+		return err
 	}
-	var q invoiceapi.DeleteQuery
-	if !filters.BindQuery(c, &q) {
-		return
+	q, err := filters.Bind[invoiceapi.DeleteQuery](c.ShouldBindQuery)
+	if err != nil {
+		return err
 	}
 
 	if err := ctl.service.Delete(c.Request.Context(), p.ID, q.Hard); err != nil {
-		_ = c.Error(err)
-		return
+		return err
 	}
 	// 204 has no body, so no envelope. c.Status is the same call as c.Writer.WriteHeader in Gin.
 	c.Status(http.StatusNoContent)
+	return nil
 }
 
-func (ctl *Controller) list(c *gin.Context) {
-	var q invoiceapi.ListQuery
-	if !filters.BindQuery(c, &q) {
-		return
+func (ctl *Controller) list(c *gin.Context) error {
+	q, err := filters.Bind[invoiceapi.ListQuery](c.ShouldBindQuery)
+	if err != nil {
+		return err
 	}
 
 	page, err := ctl.service.List(c.Request.Context(), q)
 	if err != nil {
-		_ = c.Error(err)
-		return
+		return err
 	}
 
 	// Same page and meta, but the items go from stored documents to the JSON contract.
 	response := listquery.Page[invoiceapi.Invoice]{Items: toListResponse(page.Items), Meta: page.Meta}
 	dto.WriteJSON(c, http.StatusOK, response)
+	return nil
 }

@@ -51,11 +51,7 @@ func New(cfg config.Config) (http.Handler, error) {
 
 	api := engine.Group(APIPrefix)
 	invoiceClient := invoiceapi.New(cfg.InvoiceURL, client)
-	api.POST("/invoices", invoicemodule.CreateInvoice(invoiceClient))
-	api.GET("/invoices", invoicemodule.ListInvoices(invoiceClient))
-	api.GET("/invoices/:id", invoicemodule.GetInvoice(invoiceClient))
-	api.PUT("/invoices/:id", invoicemodule.EditInvoice(invoiceClient))
-	api.DELETE("/invoices/:id", invoicemodule.DeleteInvoice(invoiceClient))
+	invoicemodule.Register(api, invoiceClient)
 
 	// Step 1: remove "/api" from the path, so /api/invoices/1/pdf reaches invoice as /invoices/1/pdf.
 	// http.StripPrefix wants an http.Handler: an interface with one method, ServeHTTP(w, r).

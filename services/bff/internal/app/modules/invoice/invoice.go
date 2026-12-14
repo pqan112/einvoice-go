@@ -1,4 +1,4 @@
-// Package invoice builds the reverse proxy that forwards bff requests to an internal service.
+// Package invoice is the bff invoice module: typed-client handlers (routes.go) and the reverse proxy for the other paths.
 package invoice
 
 import (

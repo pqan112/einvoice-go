@@ -5,8 +5,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/gin-gonic/gin"
-
 	"github.com/pqan/einvoice/services/invoice/internal/infra"
 )
 
@@ -21,13 +19,4 @@ func New(ctx context.Context, deps *infra.Infra) (*Controller, error) {
 
 	svc := newService(invoiceRepo)
 	return newController(svc), nil
-}
-
-// Register adds the invoice routes to r.
-func Register(r gin.IRoutes, ctl *Controller) {
-	r.POST("/invoices", ctl.create)
-	r.GET("/invoices", ctl.list)
-	r.GET("/invoices/:id", ctl.get)
-	r.PUT("/invoices/:id", ctl.edit)
-	r.DELETE("/invoices/:id", ctl.delete)
 }

@@ -1137,3 +1137,75 @@ Data T `json:"data"`
 ### So sánh với bản NestJS
 
 `@IsMongoId()` / `ParseObjectIdPipe` làm cùng việc.
+
+## Commit 20o: handler trả `error`, `Bind[T]`, `routes.go` mỗi module
+
+*(thêm ở commit 20o)*
+
+### Thuật ngữ (đọc trước)
+
+- **Function type:** `type HandlerFunc func(c *gin.Context) error` đặt tên cho một kiểu hàm. Mọi hàm có đúng chữ ký đó đều dùng được như `HandlerFunc`.
+- **Generic, type parameter, type argument:** `func Bind[T any](...)` là hàm dùng chung cho nhiều kiểu. `T` là type parameter (kiểu chưa biết). Chỗ gọi truyền type argument: `Bind[invoiceapi.IDParam](...)` nghĩa là `T = invoiceapi.IDParam`. Go không tự suy ra `T` từ tham số `bind`, nên phải ghi rõ.
+- **Method value:** `c.ShouldBindUri` (không có dấu `()`) là một hàm nhớ sẵn `c`. Gọi nó sau này như `f(&x)` giống `c.ShouldBindUri(&x)`.
+
+### Trước và sau
+
+Trước: handler tự ghi lỗi vào `c.Error` rồi `return`; bind trả `bool` và ghi vào tham số ra.
+
+```go
+var p invoiceapi.IDParam
+if !filters.BindURI(c, &p) {
+    return
+}
+inv, err := ctl.service.Get(ctx, p.ID)
+if err != nil {
+    _ = c.Error(err)
+    return
+}
+```
+
+Sau: handler trả `error`, bind trả giá trị.
+
+```go
+p, err := filters.Bind[invoiceapi.IDParam](c.ShouldBindUri)
+if err != nil {
+    return err
+}
+inv, err := ctl.service.Get(ctx, p.ID)
+if err != nil {
+    return err
+}
+dto.WriteJSON(c, http.StatusOK, toResponse(inv))
+return nil
+```
+
+### Luồng lỗi
+
+1. Handler trả `err`.
+2. `filters.Wrap` (đăng ký ở `routes.go`) gọi `c.Error(err)` khi `err != nil`.
+3. Middleware `filters.Errors()` (vẫn là nơi duy nhất ghi envelope) đọc `c.Errors` và ghi response.
+
+Không đổi hành vi: cùng status, envelope, `errors:[{field,rule}]`, 413.
+
+### `Bind[T]` thay `BindJSON`/`BindURI`/`BindQuery`
+
+Một hàm generic nhận method value của Gin (`c.ShouldBindJSON`, `c.ShouldBindQuery`, `c.ShouldBindUri`), tạo `var value T`, gọi `bind(&value)`, đổi lỗi qua `toBindError`. Không dùng tham số `binding.Binding` vì `binding.Uri` có interface khác `binding.JSON`/`binding.Query`.
+
+### `routes.go` mỗi module
+
+| Module | File | Route |
+| ------ | ---- | ----- |
+| invoice | `services/invoice/internal/app/modules/invoice/routes.go` | `POST/GET /invoices`, `GET/PUT/DELETE /invoices/:id` |
+| bff | `services/bff/internal/app/modules/invoice/routes.go` | cùng 5 route, trên nhóm `/api` |
+
+- `filters.Wrap(...)` bọc handler ngay tại chỗ khai báo route; controller không còn code Gin thừa.
+- bff giữ closure factory (`getInvoice(client)`, giờ không export) vì chỉ `routes.go` dùng; `app.go` chỉ gọi `invoicemodule.Register(api, invoiceClient)`.
+- Middleware toàn cục vẫn ở `app.go` (thứ tự quan trọng).
+
+### So với NestJS
+
+`@Get(':id')` trên controller khai báo route cạnh handler, và exception filter bắt lỗi ném ra. Go không có decorator: `routes.go` gom route một chỗ, `Wrap` + `Errors()` thay exception filter.
+
+### Q: Closure factory có hỗ trợ viết unit test không? (câu hỏi của bạn trong buổi học)
+
+Có. `getInvoice(client)` là hàm thường trả về một `HandlerFunc`, nên test gọi factory rồi chạy handler với `gin.CreateTestContext` và `httptest.NewRecorder`. `invoiceapi.New(baseURL, httpClient)` nhận URL và `http.Client` từ ngoài, nên trỏ nó vào `httptest.Server` giả là đủ, không cần mock interface. Struct `Controller` không test dễ hơn, chỉ khác cách giữ `client`. Chưa viết test: luật là sau commit 53.

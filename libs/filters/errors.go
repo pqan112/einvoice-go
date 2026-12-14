@@ -73,7 +73,8 @@ func NoRoute(c *gin.Context) {
 	Write(c.Writer, c.Request, http.StatusNotFound, "route not found")
 }
 
-// Errors is the one error path: a handler calls c.Error(err) and returns, this middleware writes the response.
+// Errors is the one error path: a handler returns an error (Wrap passes it to c.Error) or calls c.Error itself,
+// and this middleware writes the response.
 // Register it inside RequestLog (so the log line sees the final status) and outside the handlers.
 func Errors() gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -131,33 +132,6 @@ func statusOf(err error) int {
 	default:
 		return http.StatusInternalServerError
 	}
-}
-
-// BindJSON decodes and validates the JSON body into obj. On failure it records a 400 (or 413)
-// for the Errors middleware and returns false; the handler just returns.
-func BindJSON(c *gin.Context, obj any) bool {
-	err := c.ShouldBindJSON(obj)
-	return recordBindError(c, err)
-}
-
-// BindURI validates the path parameters (:id) into obj by their `uri` tags. Same contract as BindJSON.
-func BindURI(c *gin.Context, obj any) bool {
-	err := c.ShouldBindUri(obj)
-	return recordBindError(c, err)
-}
-
-// BindQuery decodes and validates the query string into obj. Same contract as BindJSON.
-func BindQuery(c *gin.Context, obj any) bool {
-	err := c.ShouldBindQuery(obj)
-	return recordBindError(c, err)
-}
-
-func recordBindError(c *gin.Context, err error) bool {
-	if err == nil {
-		return true
-	}
-	_ = c.Error(toBindError(err)) // c.Error stores err for the Errors middleware; its return value is the same error
-	return false
 }
 
 func toBindError(err error) error {

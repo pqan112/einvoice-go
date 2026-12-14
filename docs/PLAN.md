@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (20n xong, chờ commit).
-- **Commit tiếp theo:** 20o.
+- **Commit đang làm:** chưa có (20o xong, chờ commit).
+- **Commit tiếp theo:** 20p.
 
 ## Việc cần làm ở commit sau
 
@@ -66,6 +66,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Review list
 
+- Commit 20o: chưa chạy live (`make run-all`): POST `{}` → 400 có `errors`; `GET /api/invoices/abc` → 400; id lạ → 404; DELETE → 204 không body; body > 1 MiB → 413.
 - Commit 20n: chưa chạy live (`make run-all`): GET 200, GET id lạ 404, POST 201, PUT trên SENT 409, DELETE 204, log outbound còn `process_id`. `send` nhận `ctx` nhưng không dùng trong thân (req đã mang ctx).
 
 - Commit 20m: chưa chạy live: `GET /api/invoices/abc` → 400 field `id`; `?createdTo=` rỗng không gửi `0001-01-01`; DELETE không gửi `hard`; id viết hoa nay 400.
@@ -108,3 +109,4 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-14 — **Commit 20g:** một đường lỗi: handler `_ = c.Error(err)`, middleware `filters.Errors()` ghi envelope (`WriteError` thành unexported); `BindJSON`/`BindQuery`; lỗi validate 400 có `errors:[{field,rule}]`; NoRoute 404 trả envelope; validator `notblank`; `BodyLimit` 1 MiB (413); thêm max length và `productId` uuid. Reviewer PASS sau 1 vòng sửa. `make check` xanh, chưa chạy thật. Docs go/04 + lesson 20g.
 - 2026-12-14 — **Commit 20m:** `go-querystring v1.2.0` thay `ListQuery.Values()` và `?hard=true` viết tay; `invoiceapi.IDParam` + `filters.BindURI` (tag `uri`, `mongodb`) ở bff và invoice; `CreatedFrom/To` thành `time.Time`; rule mới no-magic trong `coding.md`. Reviewer PASS sau 1 vòng sửa (hằng tag name). `make check` xanh, chưa chạy live. Lesson 20m.
 - 2026-12-14 — **Commit 20n:** tách `doJSON` trong `libs/invoiceapi/do.go` thành `buildRequest`, `send`, `decode[T]`, `mapError`; hành vi không đổi. Bỏ resty (không generic, thêm dependency), code ở lại `invoiceapi` (helper chung ở `httpclient` khi có productapi, commit 22). Reviewer PASS sau 1 vòng sửa (`ctx` cho `send`, 3 comment). `make check` xanh, chưa chạy live. Lesson 20n.
+- 2026-12-14 — **Commit 20o:** `libs/filters/handler.go`: `HandlerFunc`, `Wrap`, một `Bind[T]` nhận method value (thay `BindJSON/URI/Query`); controller invoice và bff trả `error`; `routes.go` ở hai module, bff `Register(r, client)`. bff giữ closure factory. Reviewer PASS sau 1 vòng sửa (comment). `make check` xanh, chưa chạy live. Lesson 20o.
