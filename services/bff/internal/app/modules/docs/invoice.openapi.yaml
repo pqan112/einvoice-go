@@ -324,7 +324,7 @@ components:
         unitPrice:
           type: integer
           format: int64
-          description: Minor units (VND has none).
+          description: Net price of one unit in minor units (cents), before VAT.
           minimum: 0
           maximum: 1000000000
         vatRate:
@@ -336,7 +336,7 @@ components:
         total:
           type: integer
           format: int64
-          description: Accepted for NestJS compatibility and ignored; the server computes unitPrice * quantity.
+          description: Accepted for NestJS compatibility and ignored; the server computes (unitPrice + unitVat) * quantity, gross, in minor units (cents).
     CreateInvoiceRequest:
       type: object
       required: [client, items]
@@ -375,16 +375,17 @@ components:
         unitPrice:
           type: integer
           format: int64
+          description: Net price of one unit in minor units (cents), before VAT.
         vatRate:
           type: integer
           format: int64
         total:
           type: integer
           format: int64
-          description: unitPrice * quantity, computed by the server.
+          description: Gross line in minor units (cents), (unitPrice + unitVat) * quantity, computed by the server. Example unitPrice 1000, vatRate 10, quantity 3 gives 3300.
     Invoice:
       type: object
-      required: [id, client, items, totalAmount, vatAmount, status, createdAt, updatedAt]
+      required: [id, client, items, totalAmount, subtotal, vatAmount, status, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -397,9 +398,15 @@ components:
         totalAmount:
           type: integer
           format: int64
+          description: Gross amount to pay in minor units (cents), sum of item totals. Example unitPrice 1000, vatRate 10, quantity 3 gives 3300.
+        subtotal:
+          type: integer
+          format: int64
+          description: Amount before VAT in minor units (cents), totalAmount - vatAmount. Example 3000.
         vatAmount:
           type: integer
           format: int64
+          description: Total VAT in minor units (cents), sum of unitVat * quantity. Example 300.
         status:
           type: string
           enum: [created]

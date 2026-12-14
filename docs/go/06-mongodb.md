@@ -77,7 +77,7 @@ Thuật ngữ mới:
 
 - **Consumer-defined interface**: interface nằm ở file dùng nó (`controller.go` khai `invoiceService`, `service.go` khai `invoiceRepo`), nhỏ 2 method. Test sau này chỉ cần fake 2 hàm.
 - **Minor units**: tiền lưu bằng số nguyên đơn vị nhỏ nhất (`int64`), không dùng `float64` vì sai số làm tròn.
-- **Làm tròn half-up bằng số nguyên**: `(total*rate + 50) / 100`.
+- **Làm tròn half-up bằng số nguyên**: `(total*rate + 50) / 100`. (Đã thay bằng công thức per-unit ở commit 20f.)
 
 Cấu trúc `services/invoice/internal/app/modules/invoice/`:
 
@@ -92,7 +92,7 @@ invoice.go     New (repo -> service -> handler, chạy EnsureIndexes) + Register
 Quyết định:
 
 - Repository set `_id` + `createdAt`/`updatedAt` (cắt về ms vì Mongo chỉ lưu ms, nếu không POST và GET lệch nhau). `status` do service set (luật nghiệp vụ, không phải lưu trữ).
-- Server luôn tính lại `total = unitPrice*quantity`; field `total` client gửi (tương thích NestJS) bị bỏ qua. NestJS tin `total` của client nên sửa được giá.
+- (Thay bằng commit 20f: `total` là gross, xem cuối doc.) Server luôn tính lại `total = unitPrice*quantity`; field `total` client gửi (tương thích NestJS) bị bỏ qua. NestJS tin `total` của client nên sửa được giá.
 - Id sai định dạng -> `apperr.ErrInvalid` (400); không có -> `apperr.ErrNotFound` (404). NestJS ném 500.
 - Typed client `invoiceapi.GetInvoice` map 404/400 của invoice sang `apperr`, bff trả đúng 404/400.
 - Bff không có code mới cho POST: proxy `/api/invoices` đã chuyển tiếp.
@@ -199,3 +199,46 @@ getIndexes()                       -> _id_, status_1, createdAt_-1
 - Xoá mềm lần hai trên cùng invoice là 404 (đã "không tồn tại" với API).
 - Chưa có index cho `deletedAt`: đủ ở quy mô học (comment trong plan, thêm khi dữ liệu lớn).
 - Kiểm tra: `db.invoice.find({deletedAt: {$exists: true}})` trong `mongosh`. Chưa chạy được ở lần viết doc này (không có Mongo), xem phần chưa kiểm chứng trong report.
+
+## Commit 20f: tiền bằng số nguyên (minor units) và công thức VAT
+
+Thuật ngữ (minor units và half-up đã giải thích ở [commit 20](#commit-20-module-invoice-layered-và-postget-invoices)):
+
+- **Net**: giá chưa VAT. **Gross**: giá đã gồm VAT. **Subtotal**: tổng chưa VAT (`totalAmount - vatAmount`).
+
+Lỗi cũ: `item.total = unitPrice*quantity` là NET và `totalAmount = sum(net)`, nên `totalAmount` thiếu VAT. VAT còn làm tròn theo dòng, nên dòng Stripe sau này (`unit_amount * quantity`) không khớp.
+
+Công thức (tất cả `int64`, đơn vị cents):
+
+```text
+unitVat   = unitPrice*vatRate / 100          // làm tròn half up bằng decimal.DivRound, hàm unitVatOf
+unitGross = unitPrice + unitVat
+item.total = unitGross * quantity            // dòng gross, giống NestJS
+lineVat   = unitVat * quantity
+totalAmount = sum(item.total)                // số tiền phải trả
+vatAmount   = sum(lineVat)
+subtotal    = totalAmount - vatAmount        // chỉ có trong response (toResponse)
+```
+
+Code: `calcAmounts` trong `services/invoice/internal/app/modules/invoice/service.go` (hàm thuần: không ctx, không log, không I/O).
+
+Ví dụ 1: `unitPrice 1000, vat 10%, quantity 3` -> `unitVat 100`, `unitGross 1100`, `total 3300`, `vatAmount 300`, `subtotal 3000`.
+
+Ví dụ 2: `unitPrice 999, vat 10%, quantity 3` -> `unitVat = 9990/100 = 99.9 -> 100`, `unitGross 1099`, `total 3297`, `vatAmount 300`, `subtotal 2997`.
+
+Vì sao làm tròn VAT theo từng đơn vị trước: Stripe `unit_amount` phải là số nguyên và `unit_amount * quantity` phải bằng `total`. Với `unit_amount = total / quantity = unitGross` thì chia chính xác, tổng Stripe == `totalAmount`.
+
+Chỉ phép làm tròn VAT dùng `shopspring/decimal` v1.6.0: `unitVatOf` gọi `DivRound(100, 0)` (chia và làm tròn 0 chữ số, hòa .5 làm tròn ra xa số 0, với số dương là half up), không còn số `+ 50` khó đoán. Phần còn lại giữ `int64`. Không dùng `float64` (sai số làm tròn). Không đổi `decimal.DivisionPrecision` (biến global).
+
+So với NestJS:
+
+- `apps/invoice/src/app/modules/invoice/mappers/index.ts`: `round2` trên đô la (float), tính `unitGross` trước.
+- `apps/invoice/src/app/modules/payment/services/stripe.service.ts:34`: `Math.round(price*100)` để đổi ra cents.
+- `apps/pdf-generator/.../invoice-pdf.service.ts:13`: subtotal = total - vat.
+
+Overflow: validation ở `libs/invoiceapi/request.go` (`quantity <= 1e6`, `unitPrice <= 1e9`, `vatRate <= 100`, `items <= 100`). Tệ nhất `100 * 1e6 * 2e9 = 2e17` < `9.22e18` (max `int64`). `unitPrice*vatRate <= 1e11` nên `IntPart()` không tràn. Với số âm `DivRound` làm tròn ra xa số 0 (không phải half up thật); `unitPrice gte=0` nên chưa gặp.
+
+### Lỗi hay gặp
+
+- Tính VAT trên tổng dòng (`vatOf(total, rate)`): chính xác hơn từng dòng nhưng `total/quantity` có thể không nguyên, tổng Stripe lệch vài cents.
+- Invoice tạo trước 20f vẫn lưu `total` NET (không migrate dữ liệu dev); xoá collection `invoice` bằng tay nếu cần số đúng.

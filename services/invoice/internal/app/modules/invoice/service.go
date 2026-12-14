@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/pqan/einvoice/libs/apperr"
 	"github.com/pqan/einvoice/libs/invoiceapi"
 	"github.com/pqan/einvoice/libs/listquery"
@@ -32,7 +34,7 @@ func newService(repo invoiceRepo) *service {
 // Create builds the invoice, computes every amount on the server and stores it as "created".
 func (s *service) Create(ctx context.Context, req invoiceapi.CreateInvoiceRequest) (Invoice, error) {
 	slog.DebugContext(ctx, "invoice.service create")
-	items, totalAmount, vatAmount := s.buildItems(ctx, req.Items)
+	items, totalAmount, vatAmount := calcAmounts(req.Items)
 	// Client(req.Client) is a type conversion: both structs have the same fields, so Go copies one into the other.
 	client := Client(req.Client)
 
@@ -53,7 +55,7 @@ func (s *service) Create(ctx context.Context, req invoiceapi.CreateInvoiceReques
 // The repo refuses (404 / 409) when the invoice is missing, soft-deleted or no longer "created".
 func (s *service) Edit(ctx context.Context, id string, req invoiceapi.EditInvoiceRequest) (Invoice, error) {
 	slog.DebugContext(ctx, "invoice.service edit")
-	items, totalAmount, vatAmount := s.buildItems(ctx, req.Items)
+	items, totalAmount, vatAmount := calcAmounts(req.Items)
 	// Client(req.Client) is a type conversion: same fields, tags are ignored.
 	client := Client(req.Client)
 
@@ -78,31 +80,6 @@ func (s *service) Delete(ctx context.Context, id string, hard bool) error {
 		return fmt.Errorf("delete invoice: %w", err)
 	}
 	return nil
-}
-
-// buildItems computes each line total and the invoice totals; the client total is never trusted.
-func (s *service) buildItems(ctx context.Context, reqItems []invoiceapi.ItemRequest) ([]Item, int64, int64) {
-	items := make([]Item, 0, len(reqItems))
-	var totalAmount, vatAmount int64
-	for _, in := range reqItems {
-		// TODO(commit 22): validate that productId exists (call the product service); NestJS skips this check.
-		total := in.UnitPrice * in.Quantity
-		if in.Total != 0 && in.Total != total {
-			slog.DebugContext(ctx, "invoice.service client total ignored", "productId", in.ProductID)
-		}
-
-		items = append(items, Item{
-			ProductID: in.ProductID,
-			Name:      in.Name,
-			Quantity:  in.Quantity,
-			UnitPrice: in.UnitPrice,
-			VATRate:   in.VATRate,
-			Total:     total,
-		})
-		totalAmount += total
-		vatAmount += vatOf(total, in.VATRate)
-	}
-	return items, totalAmount, vatAmount
 }
 
 // Get returns one invoice by id.
@@ -164,7 +141,41 @@ func checkDateRange(q invoiceapi.ListQuery) error {
 	return nil
 }
 
-// vatOf is total * rate / 100 rounded half up, in integers (same formula as NestJS, no float).
-func vatOf(total, ratePercent int64) int64 {
-	return (total*ratePercent + 50) / 100
+// calcAmounts computes every amount in integer minor units; the client total is never trusted.
+// VAT is rounded half up per unit first, so total / quantity is an exact integer (Stripe unit_amount).
+// Example: unitPrice 1000, vatRate 10 -> unitVat 100, unitGross 1100; quantity 3 -> total 3300, lineVat 300.
+// It returns the items, totalAmount (sum of gross lines, what the client pays) and vatAmount.
+func calcAmounts(reqItems []invoiceapi.ItemRequest) ([]Item, int64, int64) {
+	items := make([]Item, 0, len(reqItems))
+	var totalAmount, vatAmount int64
+	for _, in := range reqItems {
+		// TODO(commit 22): validate that productId exists (call the product service); NestJS skips this check.
+		unitVat := unitVatOf(in.UnitPrice, in.VATRate)
+		unitGross := in.UnitPrice + unitVat
+		lineTotal := unitGross * in.Quantity
+		lineVat := unitVat * in.Quantity
+
+		items = append(items, Item{
+			ProductID: in.ProductID,
+			Name:      in.Name,
+			Quantity:  in.Quantity,
+			UnitPrice: in.UnitPrice,
+			VATRate:   in.VATRate,
+			Total:     lineTotal,
+		})
+		totalAmount += lineTotal
+		vatAmount += lineVat
+	}
+	return items, totalAmount, vatAmount
+}
+
+// unitVatOf returns unitPrice (cents) * vatRate (percent) / 100, rounded half up (DivRound rounds a tie away from 0).
+// IntPart cannot overflow: the request bounds keep unitPrice*vatRate <= 1e11.
+func unitVatOf(unitPrice, vatRate int64) int64 {
+	price := decimal.NewFromInt(unitPrice)
+	rate := decimal.NewFromInt(vatRate)
+	percentBase := decimal.NewFromInt(100)
+
+	vat := price.Mul(rate).DivRound(percentBase, 0)
+	return vat.IntPart()
 }

@@ -12,11 +12,14 @@ func toResponse(inv Invoice) invoiceapi.Invoice {
 
 	// Same kind of conversion as the items above.
 	client := invoiceapi.ClientInfo(inv.Client)
+	// subtotal is the amount before VAT; it is derived, not stored.
+	subtotal := inv.TotalAmount - inv.VATAmount
 	return invoiceapi.Invoice{
 		ID:          inv.ID.Hex(),
 		Client:      client,
 		Items:       items,
 		TotalAmount: inv.TotalAmount,
+		Subtotal:    subtotal,
 		VATAmount:   inv.VATAmount,
 		Status:      inv.Status,
 		CreatedAt:   inv.CreatedAt,

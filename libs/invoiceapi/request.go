@@ -26,7 +26,7 @@ type ItemRequest struct {
 	Quantity  int64  `json:"quantity" binding:"gt=0,lte=1000000"`
 	UnitPrice int64  `json:"unitPrice" binding:"gte=0,lte=1000000000"`
 	VATRate   int64  `json:"vatRate" binding:"gte=0,lte=100"`
-	// Total is accepted for NestJS compatibility and ignored: the server recomputes it.
+	// Total is accepted for NestJS compatibility and ignored: the server computes (unitPrice + unitVat) * quantity.
 	Total int64 `json:"total"`
 }
 

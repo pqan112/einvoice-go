@@ -25,6 +25,7 @@ type ClientInfo struct {
 }
 
 // Item is one invoice line. Money is in integer minor units, VATRate is a percent (0..100).
+// Total is the gross line: (UnitPrice + unit VAT) * Quantity.
 type Item struct {
 	ProductID string `json:"productId"`
 	Name      string `json:"name"`
@@ -40,6 +41,7 @@ type Invoice struct {
 	Client      ClientInfo `json:"client"`
 	Items       []Item     `json:"items"`
 	TotalAmount int64      `json:"totalAmount"`
+	Subtotal    int64      `json:"subtotal"`
 	VATAmount   int64      `json:"vatAmount"`
 	Status      Status     `json:"status"`
 	CreatedAt   time.Time  `json:"createdAt"`

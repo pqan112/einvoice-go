@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (20l xong, chờ commit).
-- **Commit tiếp theo:** 20f. Sau đó: 20g, 20d hoặc 21.
+- **Commit đang làm:** chưa có (20f xong, chờ commit).
+- **Commit tiếp theo:** 20g. Sau đó: 20d hoặc 21.
 
 ## Việc cần làm ở commit sau
 
@@ -17,6 +17,16 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
   - Tìm kiếm: `q`, escape ký tự regex hoặc dùng text index.
   - Mongo (invoice): `Find` + `Skip/Limit/Sort` + `CountDocuments`, thêm index cho field sort/filter qua `EnsureIndexes`. Postgres (product, user): sqlc query có `LIMIT/OFFSET` + `COUNT`, `ORDER BY` chọn từ whitelist (không nối chuỗi từ input).
   - Vị trí gợi ý: invoice làm ngay sau commit 20 (có thể là commit 20b); product ở commit 22; user ở commit 26.
+- **Giảm boilerplate Gin, code dễ đọc hơn (chốt 2026-12-14, áp dụng dần ở các commit sau, mỗi commit một mục):** giữ Gin, không đổi framework (Go không có framework chuẩn như NestJS). Thư viện chưa kiểm version: chạy `go-researcher` trước khi dùng.
+  1. Dùng `binding:"..."` tag của Gin (`ShouldBindJSON`, `ShouldBindQuery` với tag `form`, `ShouldBindUri`) thay cho validate tay từng field.
+  2. Query string: `google/go-querystring` (tag `url:"page,omitempty"` + `query.Values(req)`) thay cho `.Values().Encode()` set từng key.
+  3. Handler trả `error`: `type HandlerFunc func(*gin.Context) error` + `Wrap`, map error ra response ở một chỗ (nối vào `libs/filters`). Thêm `Bind[T]` generic gộp bind + validate.
+  4. Tách `doJSON`/`encodeBody` trong `libs/httpclient` theo SRP: `buildRequest`, `send`, `decode` (có nhánh 204), `mapError`. Hoặc thay bằng `go-resty/resty`.
+  5. Mỗi module một `routes.go` (mọi method + path + handler + middleware ở một chỗ); mỗi service `consumers.go` / `producers.go` (topic là const ở một chỗ, comment một dòng nói consume gì, làm gì).
+  6. `docs/FLOW.md`: luồng invoice → PDF → Cloudinary → Stripe → Kafka → webhook, mỗi bước trỏ tới `file:func`.
+  7. Khi tới commit Kafka: thử `ThreeDotsLabs/watermill` (router.AddHandler cho thấy consume và publish trên một dòng). Muốn lifecycle kiểu `@Module`: cân nhắc `uber-go/fx` (repo đang dùng `samber/do`, xem commit 20c).
+  Roadmap: các mục trên đã thành commit 20m (1-2), 20n (4), 20o (3, 5 phần routes), 20p (5 phần consumers, 6, 7), 20q (8) trong `commit-specs.md`, trạng thái `todo`.
+  8. Để sau cùng, bước lớn: `huma` (adapter `humagin`, handler có kiểu, OpenAPI sinh từ struct) hoặc `oapi-codegen` (spec-first, thay `libs/invoiceapi` viết tay). Không dùng sớm vì che phần Go thuần đang học.
 - Các chỗ NestJS còn thiếu: create chưa có auth (commit 31+), chưa có idempotency key, chưa có `supervisorId`/`fileUrl` (các commit sau).
 
 ## Roadmap
@@ -44,6 +54,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-10 — **Commit 10:** `libs/openapi.Register` nhận thêm `Link`; trang `/api/docs` của bff có dropdown bff | invoice (spec invoice proxy qua `/api/docs/invoice/openapi.yaml`); log URL docs lúc khởi động ở bff và invoice.
 
 - 2026-12-10 — **Commit 11:** `libs/httpx` (`ProcessID` + `RequestLog`) trong cả invoice và bff; process ID UUIDv7 đi suốt bff → invoice qua header `X-Process-Id` (bff proxy gắn ID, xóa header trùng ở response); một dòng log mỗi request. Không thêm dependency.
+- 2026-12-14 — **Commit 20f:** tiền bằng `int64` cents: `calcAmounts` (hàm thuần) làm tròn VAT theo đơn giá (half up, `shopspring/decimal` `DivRound`) rồi nhân quantity, `item.total` là gross, `totalAmount` gồm VAT, thêm `subtotal` (tính ở `toResponse`, không lưu), nên Stripe `unit_amount = total/quantity` khớp tổng. Không migration; bỏ debug log "client total ignored". Docs go/06 + lesson 20f.
 - 2026-12-14 — **Commit 20l:** `PUT /invoices/:id` (`EditInvoiceRequest`, không có PATCH) và `DELETE` (xóa mềm mặc định, `?hard=true` xóa hẳn, 204), chỉ khi `created` (else 409); một filter guard + `classifyMiss`; bff gọi qua `doJSON` trong `libs/invoiceapi`. Cuối buổi chuyển cả `POST` sang typed client (`CreateInvoice`, `doJSON` nhận 201); proxy chỉ còn cho `NoRoute`. Docs go/05, go/06 + lesson 20l. Chưa chạy live.
 - 2026-12-12 — **Commit 18c:** health và docs đăng ký lên Gin (`gin.IRoutes`, `c.JSON`/`c.Data`), mux chỉ còn route invoice và proxy. Docs go/04 + lesson 18c.
 - 2026-12-12 — **Commit 18b:** `gin.New()` bọc mux cũ qua `NoRoute` ở bff và invoice (gin v1.12.0); gặp pitfall NoRoute đặt sẵn status 404. Docs go/04 + lesson 18b.
@@ -56,6 +67,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 ## Review list
 
 - Commit 20l: chưa chạy live (Docker tắt): PUT recompute, 400/404/409, DELETE 204, xóa mềm ẩn khỏi get/list/`meta.total`, `?hard=true` xóa cả doc đã xóa mềm. Kiểm `bson.M{"deletedAt": nil}` khớp doc cũ không có field. POST qua bff: tạo phải ra 201 và body bff giống trước (typed client thay proxy). Sau reviewer FAIL chỉ sửa comment + `c.Status(204)` nên chưa chạy lại reviewer. `.claude/agents/planner.md` đã sửa từ trước, đừng add chung với 20l.
+
+- Commit 20f: chưa chạy live (Docker tắt): drop collection `invoice` rồi POST `unitPrice 1000, vatRate 10, quantity 3` -> `3300/300/3000`, `unitPrice 999` -> `3297/300/2997`; PUT cùng số; `subtotal` hiện ở Swagger của bff. Đọc `calcAmounts` trong `service.go`.
 
 - Commit 20j: chưa chạy live (`make run-all` + curl ở mục Quan sát của lesson). Chưa kiểm `?createdTo=` rỗng không lọc nhầm.
 
