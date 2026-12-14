@@ -2,19 +2,14 @@
 package invoiceapi
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"time"
 
 	"github.com/google/go-querystring/query"
 
-	"github.com/pqan/einvoice/libs/apperr"
-	"github.com/pqan/einvoice/libs/dto"
 	"github.com/pqan/einvoice/libs/listquery"
 )
 
@@ -116,91 +111,4 @@ func (c *Client) DeleteInvoice(ctx context.Context, id string, hard bool) error 
 	// struct{} is the empty type: there is no "data" to decode on a 204.
 	_, err = doJSON[struct{}](ctx, c, http.MethodDelete, &deleteURL, nil, "delete invoice "+id)
 	return err
-}
-
-// encodeBody turns body into a JSON reader. A nil body gives a nil reader, so GET and DELETE send nothing.
-func encodeBody(what string, body any) (io.Reader, error) {
-	if body == nil {
-		return nil, nil
-	}
-	payload, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("invoiceapi: encode %s: %w", what, err)
-	}
-	return bytes.NewReader(payload), nil
-}
-
-// doJSON sends method to u and decodes the invoice envelope. T is the type of "data" at the call site,
-// for example Invoice. c is a pointer because one Client is shared and only read. what names the call in error messages.
-// body is JSON-encoded when it is not nil (any: PUT sends EditInvoiceRequest, GET and DELETE send nothing).
-// It is a function, not a method, because Go methods cannot have their own type parameters.
-func doJSON[T any](ctx context.Context, c *Client, method string, u *url.URL, body any, what string) (T, error) {
-	var zero T
-	bodyReader, err := encodeBody(what, body)
-	if err != nil {
-		return zero, err
-	}
-
-	req, err := http.NewRequestWithContext(ctx, method, u.String(), bodyReader)
-	if err != nil {
-		return zero, fmt.Errorf("invoiceapi: build request to %s: %w", what, err)
-	}
-	if bodyReader != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return zero, fmt.Errorf("invoiceapi: %s: %w", what, err)
-	}
-	// defer runs when doJSON returns; the body must be closed to give the connection back to the pool.
-	defer func() { _ = resp.Body.Close() }()
-
-	// 204 No Content has no body, so there is nothing to decode.
-	if resp.StatusCode == http.StatusNoContent {
-		return zero, nil
-	}
-
-	// Decode before the status check: an error answer also has an envelope, and its message is what we repeat.
-	var envelope dto.Response[T]
-	decodeErr := json.NewDecoder(resp.Body).Decode(&envelope)
-	// 200 for reads and edits, 201 for create.
-	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
-		return zero, statusError(what, resp.StatusCode, envelope.Message)
-	}
-	if decodeErr != nil {
-		return zero, fmt.Errorf("invoiceapi: decode %s: %w", what, decodeErr)
-	}
-	return envelope.Data, nil
-}
-
-// upstreamError is a 4xx answer of the invoice service. Error() is the upstream message as is,
-// so bff repeats it to its client; Unwrap() is the domain sentinel for errors.Is.
-type upstreamError struct {
-	message  string
-	sentinel error
-}
-
-func (e *upstreamError) Error() string {
-	if e.message == "" {
-		return e.sentinel.Error()
-	}
-	return e.message
-}
-
-func (e *upstreamError) Unwrap() error { return e.sentinel }
-
-// statusError maps an upstream 404/400/409 to a domain error so bff answers 404/400 and not 500.
-// The envelope message is best effort: a decode failure leaves it empty.
-func statusError(what string, status int, message string) error {
-	switch status {
-	case http.StatusNotFound:
-		return &upstreamError{message: message, sentinel: apperr.ErrNotFound}
-	case http.StatusBadRequest:
-		return &upstreamError{message: message, sentinel: apperr.ErrInvalid}
-	case http.StatusConflict:
-		return &upstreamError{message: message, sentinel: apperr.ErrConflict}
-	default:
-		return fmt.Errorf("invoiceapi: %s: status %d: %s", what, status, message)
-	}
 }

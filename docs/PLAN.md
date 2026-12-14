@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (20m xong, chờ commit).
-- **Commit tiếp theo:** 20n. Sau đó: 20o.
+- **Commit đang làm:** chưa có (20n xong, chờ commit).
+- **Commit tiếp theo:** 20o.
 
 ## Việc cần làm ở commit sau
 
@@ -66,6 +66,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Review list
 
+- Commit 20n: chưa chạy live (`make run-all`): GET 200, GET id lạ 404, POST 201, PUT trên SENT 409, DELETE 204, log outbound còn `process_id`. `send` nhận `ctx` nhưng không dùng trong thân (req đã mang ctx).
+
 - Commit 20m: chưa chạy live: `GET /api/invoices/abc` → 400 field `id`; `?createdTo=` rỗng không gửi `0001-01-01`; DELETE không gửi `hard`; id viết hoa nay 400.
 
 - Commit 20g: chưa chạy live. Kiểm: POST body > 1 MiB qua bff (nhánh 413 của proxy `invoice.go`), tên field `items[0].productId` trong `errors`, `client.name` `"   "` -> rule `notblank`, GET route lạ -> envelope, `golangci-lint` không báo `_ = c.Error(err)` (đã xanh).
@@ -105,3 +107,4 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-14 — **Commit 20k:** `make run-all` (`scripts/run-all.ps1` + `color-go.ps1`) chạy invoice + bff cùng lúc, log tô màu theo level/service; thêm log DEBUG `invoice.service`/`invoice.repo`; sửa `kill-ports.ps1` (= 20d). `make check` xanh, chưa chạy live. Lesson 20k.
 - 2026-12-14 — **Commit 20g:** một đường lỗi: handler `_ = c.Error(err)`, middleware `filters.Errors()` ghi envelope (`WriteError` thành unexported); `BindJSON`/`BindQuery`; lỗi validate 400 có `errors:[{field,rule}]`; NoRoute 404 trả envelope; validator `notblank`; `BodyLimit` 1 MiB (413); thêm max length và `productId` uuid. Reviewer PASS sau 1 vòng sửa. `make check` xanh, chưa chạy thật. Docs go/04 + lesson 20g.
 - 2026-12-14 — **Commit 20m:** `go-querystring v1.2.0` thay `ListQuery.Values()` và `?hard=true` viết tay; `invoiceapi.IDParam` + `filters.BindURI` (tag `uri`, `mongodb`) ở bff và invoice; `CreatedFrom/To` thành `time.Time`; rule mới no-magic trong `coding.md`. Reviewer PASS sau 1 vòng sửa (hằng tag name). `make check` xanh, chưa chạy live. Lesson 20m.
+- 2026-12-14 — **Commit 20n:** tách `doJSON` trong `libs/invoiceapi/do.go` thành `buildRequest`, `send`, `decode[T]`, `mapError`; hành vi không đổi. Bỏ resty (không generic, thêm dependency), code ở lại `invoiceapi` (helper chung ở `httpclient` khi có productapi, commit 22). Reviewer PASS sau 1 vòng sửa (`ctx` cho `send`, 3 comment). `make check` xanh, chưa chạy live. Lesson 20n.

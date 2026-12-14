@@ -187,3 +187,37 @@ Không sai, nhưng chỉ hợp khi bff chuyển nguyên request. Khi bff cần b
 ### Giới hạn
 
 Go không cho hằng trong struct tag: tên `page` xuất hiện ở `form:"page"` (server) và `url:"page"` (client). Cả hai nằm trên cùng một struct nên không lệch nhau.
+
+## Commit 20n: tách `doJSON` theo một trách nhiệm mỗi hàm
+
+*(thêm ở commit 20n)*
+
+### Thuật ngữ (đọc trước)
+
+- **SRP (single responsibility):** mỗi hàm làm đúng một việc, tên hàm nói việc đó. Đọc `doJSON` là thấy các bước, muốn xem chi tiết một bước thì mở hàm của bước đó.
+- **Pipeline:** chuỗi bước chạy lần lượt, đầu ra bước trước là đầu vào bước sau: dựng request, gửi, đọc kết quả. Lỗi ở bước nào thì dừng và trả ngay (guard clause).
+
+### Làm gì
+
+Hành vi không đổi (cùng text lỗi, cùng status 200/201/204/404/400/409, cùng `Content-Type`). Chỉ chia hàm dài thành các hàm nhỏ, nằm trong `libs/invoiceapi/do.go`:
+
+| Cũ (`invoiceapi.go`) | Mới (`do.go`) | Việc duy nhất |
+| -------------------- | ------------- | ------------- |
+| `encodeBody` + nửa đầu `doJSON` | `buildRequest` | marshal body, `NewRequestWithContext`, đặt `Content-Type` |
+| `c.httpClient.Do` trong `doJSON` | `(c *Client) send` | gửi qua `http.Client` dùng chung |
+| nửa sau `doJSON` | `decode[T]` | 204 thì zero, decode envelope, status lạ thì `mapError` |
+| `statusError` | `mapError` | đổi 404/400/409 thành sentinel `apperr` |
+| `doJSON` | `doJSON` | nối 3 bước trên, `defer` đóng body |
+
+- `send` là method vì cần `c.httpClient`; `buildRequest`, `decode` là hàm thường (`decode[T]` generic, method không có type parameter).
+- `doJSON` đóng body bằng `defer` ngay sau `send` thành công: hàm nhận response thì đóng nó, `decode` chỉ đọc.
+- Tên header và mime thành const `headerContentType`, `mimeJSON`.
+- Sau này test được từng hàm: `buildRequest`, `decode`, `mapError` với `httptest.NewRecorder().Result()` hoặc `*http.Response` dựng tay (commit 53).
+
+### Vì sao không dùng resty
+
+Toàn bộ phần này khoảng 60 dòng `net/http` chuẩn. Resty không generic (`SetResult(&T)` nhận `interface{}`), nên vẫn phải tự decode envelope `dto.Response[T]` và giữ `mapError`: bớt khoảng 15 dòng nhưng thêm dependency và che đúng các bước commit này dạy (dựng, gửi, đóng body, decode, map status).
+
+### Vì sao vẫn ở `libs/invoiceapi`
+
+`libs/httpclient` chỉ dựng `*http.Client` (timeout, RoundTripper log và `X-Process-Id`). Mới có một client typed (bff gọi invoice), tách `DoJSON` generic sang `httpclient` bây giờ là code "để dành". Làm khi có `productapi` (commit 22).
