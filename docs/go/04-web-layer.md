@@ -983,6 +983,7 @@ Thử chuyển wiring của invoice và bff sang `samber/do/v2`, rồi **hoàn t
 - **`Infra` struct:** một struct gom thứ dùng chung của service (`Logger`, `DB`). Module cần gì thì lấy từ đó.
 - **Import cycle:** package A import B và B import A; Go không biên dịch. Vì vậy `Infra` nằm ở `internal/infra`, không nằm trong `internal/app` (app import module).
 - **Con trỏ `*Infra`:** mọi module dùng chung một giá trị tạo ở `main.go`, không ai giữ bản sao.
+- **Logger mặc định (`slog.SetDefault`):** `main.go` đặt logger một lần; `slog.Info(...)`, `slog.Error(...)` ở bất kỳ file nào đều dùng logger đó. Là biến toàn cục của package `slog`, nên không cần truyền logger qua tham số.
 
 ### Làm gì
 
@@ -1003,6 +1004,28 @@ Go diff: +35 / −13 (trong đó 18 dòng là file `infra.go` mới, phần lớ
 
 - Lợi: thêm Redis/Kafka sau này chỉ thêm field vào `Infra`, chữ ký `app.New` và `invoice.New` không đổi.
 - Hại: module nhận cả `Infra` nên dùng được mọi field, kể cả thứ nó không cần. Dependency thật nằm ở tham số `newRepo/newService/newController`.
+
+### Cập nhật 20i: bỏ logger khỏi tham số (dùng `slog.*` trực tiếp)
+
+Phần trên giữ nguyên làm lịch sử. Sau đó đổi thêm một bước cho dễ đọc code: logger không đi qua tham số nữa, vì truyền logger xuống từng tầng làm chữ ký hàm dài và rối.
+
+- `main.go` (invoice và bff): sau khi tạo `logger`, gọi `slog.SetDefault(logger)`.
+- File nào cần log thì gọi thẳng `slog.ErrorContext(ctx, ...)`, `slog.Info(...)`. Không còn field `logger`.
+- `Infra` chỉ còn `DB` (thêm Redis/Kafka sau này vẫn chỉ thêm field).
+- Dependency thật còn lại (repo, db, client) vẫn truyền bằng constructor.
+
+| Trước | Sau |
+| --- | --- |
+| `newService(repo, logger)`, `newController(svc, logger)` | `newService(repo)`, `newController(svc)` |
+| `filters.WriteError(c, logger, err)` | `filters.WriteError(c, err)` |
+| `middlewares.RequestLog(logger)`, `filters.Recover(logger)` | `middlewares.RequestLog()`, `filters.Recover()` |
+| `httpclient.New(cfg, logger)` | `httpclient.New(cfg)` |
+| bff `app.New(cfg, logger)`, `GetInvoice(client, logger)`, proxy `New(target, transport, logger)` | `app.New(cfg)`, `GetInvoice(client)`, `New(target, transport)` |
+
+- `RequestLog` và `Recover` không còn struct `requestLogger`/`recoverer` (chỉ để giữ logger), nên không còn method value.
+- Mất attr `component=...`: `slog.With(...)` ở cấp package bắt logger trước khi `SetDefault` chạy, nên không dùng được. Chỗ cần biết "đang ở đâu" thêm `"at", "invoice.service"` vào lời gọi (hiện chỉ có ở `service.go`).
+- Đổi quy tắc ở `.claude/rules/coding.md`: logger không còn "injected"; ngoại lệ duy nhất của "no globals" là slog default.
+- Đánh đổi: không thay logger bằng bản giả trong test được (cần thì đọc lại output của handler).
 - Chưa thêm `ServiceDeps` (module phụ thuộc module khác): thêm ở commit 22 nếu cần.
 
 ### Cần nhớ

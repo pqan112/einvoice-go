@@ -19,8 +19,8 @@ func New(ctx context.Context, deps *infra.Infra) (*Controller, error) {
 		return nil, fmt.Errorf("ensure invoice indexes: %w", err)
 	}
 
-	svc := newService(invoiceRepo, deps.Logger)
-	return newController(svc, deps.Logger), nil
+	svc := newService(invoiceRepo)
+	return newController(svc), nil
 }
 
 // Register adds the invoice routes to r.

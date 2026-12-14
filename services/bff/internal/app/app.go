@@ -2,7 +2,6 @@
 package app
 
 import (
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -22,14 +21,14 @@ import (
 const APIPrefix = "/api"
 
 // New returns the handler of the whole service.
-func New(cfg config.Config, logger *slog.Logger) http.Handler {
-	client := httpclient.New(cfg.HTTPClient, logger)
-	invoiceProxy := invoicemodule.New(cfg.InvoiceURL, client.Transport, logger)
+func New(cfg config.Config) http.Handler {
+	client := httpclient.New(cfg.HTTPClient)
+	invoiceProxy := invoicemodule.New(cfg.InvoiceURL, client.Transport)
 
 	gin.SetMode(cfg.GinMode())
 	engine := gin.New()
 	// Order matters: ProcessID first, RequestLog next (sees the ID), Recover innermost so a panic still gets a logged 500.
-	engine.Use(middlewares.ProcessID(), middlewares.RequestLog(logger), filters.Recover(logger))
+	engine.Use(middlewares.ProcessID(), middlewares.RequestLog(), filters.Recover())
 	health.Register(engine)
 
 	if cfg.DocsEnabled {
@@ -38,7 +37,7 @@ func New(cfg config.Config, logger *slog.Logger) http.Handler {
 
 	api := engine.Group(APIPrefix)
 	invoiceClient := invoiceapi.New(cfg.InvoiceURL, client)
-	api.GET("/invoices/:id", invoicemodule.GetInvoice(invoiceClient, logger))
+	api.GET("/invoices/:id", invoicemodule.GetInvoice(invoiceClient))
 
 	// Step 1: remove "/api" from the path, so /api/invoices/1 reaches invoice as /invoices/1.
 	// http.StripPrefix wants an http.Handler: an interface with one method, ServeHTTP(w, r).

@@ -19,12 +19,11 @@ type invoiceRepo interface {
 }
 
 type service struct {
-	repo   invoiceRepo
-	logger *slog.Logger
+	repo invoiceRepo
 }
 
-func newService(repo invoiceRepo, logger *slog.Logger) *service {
-	return &service{repo: repo, logger: logger.With("component", "invoice.service")}
+func newService(repo invoiceRepo) *service {
+	return &service{repo: repo}
 }
 
 // Create builds the invoice, computes every amount on the server and stores it as "created".
@@ -54,7 +53,7 @@ func (s *service) buildItems(ctx context.Context, reqItems []ItemRequest) ([]Ite
 		// TODO(commit 22): validate that productId exists (call the product service); NestJS skips this check.
 		total := in.UnitPrice * in.Quantity
 		if in.Total != 0 && in.Total != total {
-			s.logger.DebugContext(ctx, "client total ignored", "productId", in.ProductID)
+			slog.DebugContext(ctx, "client total ignored", "at", "invoice.service", "productId", in.ProductID)
 		}
 
 		items = append(items, Item{

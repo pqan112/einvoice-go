@@ -26,11 +26,11 @@ func Write(w http.ResponseWriter, r *http.Request, status int, message string) {
 
 // WriteError maps err to a status and writes it. Only mapped (4xx) errors show their text;
 // anything else is a 500 with a generic message, and the cause goes to the log only.
-func WriteError(c *gin.Context, logger *slog.Logger, err error) {
+func WriteError(c *gin.Context, err error) {
 	ctx := c.Request.Context()
 	status := statusOf(err)
 	if status == http.StatusInternalServerError {
-		logger.ErrorContext(
+		slog.ErrorContext(
 			ctx, "unhandled error",
 			"process_id", middlewares.ProcessIDFrom(ctx),
 			"error", err,

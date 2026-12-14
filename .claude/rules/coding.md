@@ -14,13 +14,13 @@ Applies when reading or editing Go, proto or SQL files.
 - No unit tests before commit 53.
 - Standard library first; the web layer is Gin. A new dependency needs a reason in the commit-start plan; none for a few lines.
 - Accept interfaces, return structs. Define a small interface (1–3 methods) in the package that uses it; none "for later" or with one implementation unless a boundary needs it.
-- Dependency injection by constructor, wired by hand (no DI framework; `samber/do/v2` tried in commit 20c and dropped). Every type has a plain constructor taking its dependencies as parameters. Wire in one place per service (`main.go` or `internal/app`). No globals, no `init()` for wiring.
+- Dependency injection by constructor, wired by hand (no DI framework; `samber/do/v2` tried in commit 20c and dropped). Every type has a plain constructor taking its dependencies as parameters. Wire in one place per service (`main.go` or `internal/app`). No globals (except the slog default logger), no `init()` for wiring.
 - Config: one typed struct per service from env, validated at startup (fail fast). No scattered `os.Getenv`.
 - Validate input at the edge (decode, validate struct tags, call service). IDs: a Mongo document id is an ObjectID (24 hex chars, check with `bson.ObjectIDFromHex` or an `objectid` validator); a Postgres id is a uuid (`binding:"uuid"`). A bad id is a 400, never reaches the database. Strings get a max length.
 - Readable first: explicit code, one step per line, named variables, no clever one-liners. Comment every spot that relies on Go magic (embedding, implicit interface, receiver, closure, goroutine); when a comment is not enough, add the term to the docs `Thuật ngữ`.
 - Errors: return `error`, never panic for expected failures; wrap with `fmt.Errorf("create invoice: %w", err)`; sentinel or typed errors checked with `errors.Is/As`. `libs/filters` maps them to the envelope `{message, statusCode, processId}`. Never call `logger.Error` for an error you return: the one error path (`filters.WriteError`, later the error middleware) logs it once. `logger.Error` is for `main.go`, the proxy error handler, Recover and outbound HTTP logging only.
 - `ctx context.Context` is the first parameter; respect cancellation and timeouts on every outbound call.
-- `log/slog` with key/values, logger injected. Never log secrets or full request bodies.
+- `log/slog` with key/values. `main.go` calls `slog.SetDefault(logger)` once; every other file logs with `slog.Info/Error/...` directly, no logger parameter. Never log secrets or full request bodies.
 - Every goroutine has an owner and a way to stop (`errgroup`, context). No fire-and-forget.
 - No `any` where a real type exists. Generics only to remove real duplication.
 - One folder per feature, like a NestJS module: `services/<svc>/internal/app/modules/<feature>/` with `controller.go` (HTTP only, thin), `service.go` (business rules, no `http` or `gin` types), `repo.go` (database only), `dto.go`, `<feature>.go` (constructors + `Register`). Controller calls service, service calls repo, never skip a layer. Short lowercase package names, no `util`/`common`.

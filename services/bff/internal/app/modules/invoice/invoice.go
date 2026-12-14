@@ -13,7 +13,7 @@ import (
 
 // New returns a reverse proxy to target.
 // transport comes from libs/httpclient (shared connection pool); no overall timeout, so streamed bodies are not cut.
-func New(target *url.URL, transport http.RoundTripper, logger *slog.Logger) *httputil.ReverseProxy {
+func New(target *url.URL, transport http.RoundTripper) *httputil.ReverseProxy {
 	return &httputil.ReverseProxy{
 		Transport: transport,
 		Rewrite: func(pr *httputil.ProxyRequest) {
@@ -29,7 +29,7 @@ func New(target *url.URL, transport http.RoundTripper, logger *slog.Logger) *htt
 		},
 		// The default handler logs with the log package; use slog and answer 502 in the error envelope.
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			logger.Error("proxy error",
+			slog.Error("proxy error",
 				"method", r.Method,
 				"path", r.URL.Path,
 				"target", target.String(),

@@ -3,7 +3,6 @@ package invoice
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -25,11 +24,10 @@ type invoiceService interface {
 // Controller is the HTTP layer of the invoice module.
 type Controller struct {
 	service invoiceService
-	logger  *slog.Logger
 }
 
-func newController(service invoiceService, logger *slog.Logger) *Controller {
-	return &Controller{service: service, logger: logger.With("component", "invoice.controller")}
+func newController(service invoiceService) *Controller {
+	return &Controller{service: service}
 }
 
 func (ctl *Controller) create(c *gin.Context) {
@@ -37,13 +35,13 @@ func (ctl *Controller) create(c *gin.Context) {
 	if err := c.ShouldBindJSON(&req); err != nil {
 		// Two %w wrap both errors: errors.Is(bindErr, apperr.ErrInvalid) is true and the validator text stays in the message.
 		bindErr := fmt.Errorf("%w: %w", apperr.ErrInvalid, err)
-		filters.WriteError(c, ctl.logger, bindErr)
+		filters.WriteError(c, bindErr)
 		return
 	}
 
 	inv, err := ctl.service.Create(c.Request.Context(), req)
 	if err != nil {
-		filters.WriteError(c, ctl.logger, err)
+		filters.WriteError(c, err)
 		return
 	}
 	dto.WriteJSON(c, http.StatusCreated, toResponse(inv))
@@ -52,7 +50,7 @@ func (ctl *Controller) create(c *gin.Context) {
 func (ctl *Controller) get(c *gin.Context) {
 	inv, err := ctl.service.Get(c.Request.Context(), c.Param("id"))
 	if err != nil {
-		filters.WriteError(c, ctl.logger, err)
+		filters.WriteError(c, err)
 		return
 	}
 	dto.WriteJSON(c, http.StatusOK, toResponse(inv))
@@ -62,13 +60,13 @@ func (ctl *Controller) list(c *gin.Context) {
 	var q ListInvoicesQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
 		bindErr := fmt.Errorf("%w: %w", apperr.ErrInvalid, err)
-		filters.WriteError(c, ctl.logger, bindErr)
+		filters.WriteError(c, bindErr)
 		return
 	}
 
 	page, err := ctl.service.List(c.Request.Context(), q)
 	if err != nil {
-		filters.WriteError(c, ctl.logger, err)
+		filters.WriteError(c, err)
 		return
 	}
 

@@ -10,8 +10,7 @@ import (
 
 // loggingTransport logs one line per outbound call. It never reads or closes resp.Body.
 type loggingTransport struct {
-	next   http.RoundTripper
-	logger *slog.Logger
+	next http.RoundTripper
 }
 
 func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -26,18 +25,18 @@ func (t *loggingTransport) RoundTrip(req *http.Request) (*http.Response, error) 
 		"duration", time.Since(start),
 	}
 	if err != nil {
-		t.logger.Error("outbound http call failed", append(attrs, "err", err)...)
+		slog.Error("outbound http call failed", append(attrs, "err", err)...)
 		return resp, err
 	}
 
 	attrs = append(attrs, "status", resp.StatusCode)
 	switch {
 	case resp.StatusCode >= 500:
-		t.logger.Error("outbound http call", attrs...)
+		slog.Error("outbound http call", attrs...)
 	case resp.StatusCode >= 400:
-		t.logger.Warn("outbound http call", attrs...)
+		slog.Warn("outbound http call", attrs...)
 	default:
-		t.logger.Info("outbound http call", attrs...)
+		slog.Info("outbound http call", attrs...)
 	}
 	return resp, nil
 }

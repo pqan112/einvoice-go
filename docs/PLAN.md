@@ -4,7 +4,7 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (20b xong, chờ commit).
+- **Commit đang làm:** chưa có (20i bổ sung bỏ logger param xong, chờ commit).
 - **Commit tiếp theo:** 20j (bff list invoice qua typed client + handler riêng, thay pass-through của 20b; sau 20b). Sau đó: 20f, 20g, 20d hoặc 21.
 
 ## Việc cần làm ở commit sau
@@ -56,7 +56,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 - Commit 20b: chưa kiểm tay: Swagger "Try it out" của GET list, restart invoice lần 2 (EnsureIndexes idempotent), biên inclusive của `createdFrom`/`createdTo`.
 
-- Commit 20i: tự chạy `go run ./services/invoice/cmd/invoice` (không air): POST/GET, Ctrl+C ("shutting down" → "stopped"). Coder chưa chạy live.
+- Commit 20i: tự chạy `go run ./services/invoice/cmd/invoice` (không air) và bff: POST/GET, xem log vẫn có `service=...` và `process_id` (logger mặc định), Ctrl+C ("shutting down" → "stopped"). Chưa chạy live; reviewer chưa chạy cho phần bỏ logger param.
 
 - Xác nhận stack Go trước commit 03 (sqlc vs GORM, franz-go vs kafka-go). Đã chốt: Go thuần (ServeMux) trước, commit 18a đổi sang Gin, không dùng Fiber.
 - Commit 09: mở `http://localhost:8081/docs` và `http://localhost:8080/api/docs` trên trình duyệt (cần internet), bấm "Try it out" liveness; dán YAML vào editor.swagger.io; coder chưa kiểm hai việc này. Air của bạn đang giữ 8081 nên kiểm `DOCS_ENABLED=false` chạy trên 18081.
@@ -73,3 +73,4 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-13 — **Commit 20c (bỏ):** thử `samber/do/v2` cho invoice + bff, hoàn tác vì +217/-42 dòng so với ~10 dòng wiring tay (`do` không auto-wire). Giữ wiring tay; ghi trong rules, go/04 và lesson 20c.
 - 2026-12-13 — **Commit 20b:** `libs/listquery` (Params, Page[T], ResolveSort) + `GET /invoices` (page/limit, sort whitelist, filter status/ngày, search `q` escape regex, index `createdAt`); thêm `StatusSent`/`StatusPaid`; bff pass-through (typed client dời sang 20j). Đã curl thật; `make check` xanh. Docs go/04, go/06 + lesson 20b.
 - 2026-12-13 — **Commit 20i:** struct `infra.Infra{Logger, DB}` + `invoice.New(ctx, deps)`, thay 20c; Go +35/−13 (so với +217/−42 của samber/do). `make check` xanh, chưa chạy thật. Docs go/04 + lesson 20i.
+- 2026-12-14 — **Commit 20i (bổ sung):** bỏ tham số `logger` ở mọi tầng (invoice, bff, `libs/filters`, `libs/middlewares`, `libs/httpclient`): `main.go` gọi `slog.SetDefault(logger)`, file gọi thẳng `slog.*`; `Infra` chỉ còn `DB`; bỏ attr `component`, chỗ cần thêm `"at"`; đổi `coding.md`. `make check` xanh, chưa chạy live. Docs go/04 (mục "Cập nhật 20i") + lesson 20i.

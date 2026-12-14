@@ -21,7 +21,7 @@ func New(ctx context.Context, cfg config.Config, deps *infra.Infra) (http.Handle
 	gin.SetMode(cfg.GinMode())
 	engine := gin.New()
 	// Order matters: ProcessID first, RequestLog next (sees the ID), Recover innermost so a panic still gets a logged 500.
-	engine.Use(middlewares.ProcessID(), middlewares.RequestLog(deps.Logger), filters.Recover(deps.Logger))
+	engine.Use(middlewares.ProcessID(), middlewares.RequestLog(), filters.Recover())
 	health.Register(engine)
 
 	invoiceHandler, err := invoicemodule.New(ctx, deps)

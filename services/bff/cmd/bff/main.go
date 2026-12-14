@@ -29,11 +29,13 @@ func main() {
 	logOpts := &slog.HandlerOptions{Level: cfg.SlogLevel()}
 	logHandler := slog.NewTextHandler(os.Stdout, logOpts)
 	logger := slog.New(logHandler).With("service", cfg.AppName)
+	// Every package logs with slog.Info/Error/...; they all use this logger from now on.
+	slog.SetDefault(logger)
 	addr := ":" + strconv.Itoa(cfg.Port)
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           app.New(cfg, logger),
+		Handler:           app.New(cfg),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

@@ -31,6 +31,8 @@ func main() {
 	logOpts := &slog.HandlerOptions{Level: cfg.SlogLevel()}
 	logHandler := slog.NewTextHandler(os.Stdout, logOpts)
 	logger := slog.New(logHandler).With("service", cfg.AppName)
+	// Every package logs with slog.Info/Error/...; they all use this logger from now on.
+	slog.SetDefault(logger)
 	addr := ":" + strconv.Itoa(cfg.Port)
 
 	// ctx is cancelled on Ctrl+C or SIGTERM (what Docker sends); created first so Ctrl+C aborts a hanging connect.
@@ -46,7 +48,7 @@ func main() {
 
 	db := mongoClient.Database(cfg.Mongo.Database)
 	// &infra.Infra{...} makes one shared value and takes its address; everything below gets the same pointer.
-	deps := &infra.Infra{Logger: logger, DB: db}
+	deps := &infra.Infra{DB: db}
 	handler, err := app.New(ctx, cfg, deps)
 	if err != nil {
 		logger.Error("app init failed", "error", err)
