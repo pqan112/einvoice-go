@@ -89,7 +89,7 @@ var invoiceSortFields = map[string]string{
 }
 
 // List returns one page of invoices after checking the sort key and the date range.
-func (s *service) List(ctx context.Context, q ListInvoicesQuery) (listquery.Page[Invoice], error) {
+func (s *service) List(ctx context.Context, q invoiceapi.ListQuery) (listquery.Page[Invoice], error) {
 	slog.DebugContext(ctx, "invoice.service list")
 	// Gin binds an empty ?createdTo= to a zero time, not nil, so turn it back into "not sent".
 	q.CreatedFrom = optionalTime(q.CreatedFrom)
@@ -120,7 +120,7 @@ func optionalTime(t *time.Time) *time.Time {
 }
 
 // checkDateRange rejects createdFrom later than createdTo.
-func checkDateRange(q ListInvoicesQuery) error {
+func checkDateRange(q invoiceapi.ListQuery) error {
 	if q.CreatedFrom == nil || q.CreatedTo == nil {
 		return nil
 	}

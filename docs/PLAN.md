@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (20k xong, chờ commit).
-- **Commit tiếp theo:** 20j (bff list invoice qua typed client + handler riêng, thay pass-through của 20b; sau 20b). Sau đó: 20f, 20g, 20d hoặc 21.
+- **Commit đang làm:** chưa có (20j xong, chờ commit).
+- **Commit tiếp theo:** 20l (invoice PUT/PATCH/DELETE: xóa mềm mặc định, `?hard=true` xóa cứng, bff gọi qua typed client). Sau đó: 20f, 20g, 20d hoặc 21.
 
 ## Việc cần làm ở commit sau
 
@@ -54,6 +54,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Review list
 
+- Commit 20j: chưa chạy live (`make run-all` + curl ở mục Quan sát của lesson). Chưa kiểm `?createdTo=` rỗng không lọc nhầm.
+
 - Commit 20k: tự chạy `make run-all`, curl POST/GET xem màu; Ctrl+C có dừng cả hai service không (chưa kiểm); `make kill` hết lỗi parse. Reviewer/planner chưa chạy cho commit này.
 
 - Commit 20b: chưa kiểm tay: Swagger "Try it out" của GET list, restart invoice lần 2 (EnsureIndexes idempotent), biên inclusive của `createdFrom`/`createdTo`.
@@ -76,4 +78,5 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-13 — **Commit 20b:** `libs/listquery` (Params, Page[T], ResolveSort) + `GET /invoices` (page/limit, sort whitelist, filter status/ngày, search `q` escape regex, index `createdAt`); thêm `StatusSent`/`StatusPaid`; bff pass-through (typed client dời sang 20j). Đã curl thật; `make check` xanh. Docs go/04, go/06 + lesson 20b.
 - 2026-12-13 — **Commit 20i:** struct `infra.Infra{Logger, DB}` + `invoice.New(ctx, deps)`, thay 20c; Go +35/−13 (so với +217/−42 của samber/do). `make check` xanh, chưa chạy thật. Docs go/04 + lesson 20i.
 - 2026-12-14 — **Commit 20i (bổ sung):** bỏ tham số `logger` ở mọi tầng (invoice, bff, `libs/filters`, `libs/middlewares`, `libs/httpclient`): `main.go` gọi `slog.SetDefault(logger)`, file gọi thẳng `slog.*`; `Infra` chỉ còn `DB`; bỏ attr `component`, chỗ cần thêm `"at"`; đổi `coding.md`. `make check` xanh, chưa chạy live. Docs go/04 (mục "Cập nhật 20i") + lesson 20i.
+- 2026-12-14 — **Commit 20j:** bff `GET /api/invoices` qua `invoiceapi.ListInvoices` + handler riêng (bind/validate ở bff), `ListQuery` dùng chung ở `libs/invoiceapi`, `getJSON[T]` generic; POST vẫn proxy. Tách 20l cho PUT/PATCH/DELETE. `make check` xanh, chưa chạy live. Docs go/04, go/05 + lesson 20j.
 - 2026-12-14 — **Commit 20k:** `make run-all` (`scripts/run-all.ps1` + `color-go.ps1`) chạy invoice + bff cùng lúc, log tô màu theo level/service; thêm log DEBUG `invoice.service`/`invoice.repo`; sửa `kill-ports.ps1` (= 20d). `make check` xanh, chưa chạy live. Lesson 20k.

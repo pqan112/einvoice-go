@@ -1,11 +1,6 @@
 package invoice
 
-import (
-	"time"
-
-	"github.com/pqan/einvoice/libs/invoiceapi"
-	"github.com/pqan/einvoice/libs/listquery"
-)
+import "github.com/pqan/einvoice/libs/invoiceapi"
 
 // CreateInvoiceRequest is the body of POST /invoices. Bounds keep the int64 amount math far from overflow.
 type CreateInvoiceRequest struct {
@@ -29,16 +24,6 @@ type ItemRequest struct {
 	VATRate   int64  `json:"vatRate" binding:"gte=0,lte=100"`
 	// Total is accepted for NestJS compatibility and ignored: the server recomputes it.
 	Total int64 `json:"total"`
-}
-
-// ListInvoicesQuery is the query string of GET /invoices.
-type ListInvoicesQuery struct {
-	// Embedded struct (no field name): its fields are promoted, so q.Page means q.Params.Page, and Gin binds them too.
-	listquery.Params
-	Status invoiceapi.Status `form:"status" binding:"omitempty,oneof=created sent paid"`
-	// A pointer means "optional", but Gin binds an empty value (?createdTo=) to a zero time, so the service treats nil and zero as "not sent". Format is RFC3339, e.g. 2026-01-02T15:04:05Z.
-	CreatedFrom *time.Time `form:"createdFrom"`
-	CreatedTo   *time.Time `form:"createdTo"`
 }
 
 // toResponse maps the stored document to the shared JSON contract.

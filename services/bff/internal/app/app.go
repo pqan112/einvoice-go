@@ -37,6 +37,7 @@ func New(cfg config.Config) http.Handler {
 
 	api := engine.Group(APIPrefix)
 	invoiceClient := invoiceapi.New(cfg.InvoiceURL, client)
+	api.GET("/invoices", invoicemodule.ListInvoices(invoiceClient))
 	api.GET("/invoices/:id", invoicemodule.GetInvoice(invoiceClient))
 
 	// Step 1: remove "/api" from the path, so /api/invoices/1 reaches invoice as /invoices/1.
@@ -48,8 +49,8 @@ func New(cfg config.Config) http.Handler {
 	stripped := serve(stripHandler)
 
 	// Step 3: register it. api is the route group "/api" (prefix added to every route of the group).
-	// api.GET matches only GET; api.Any matches every method (POST, PUT, DELETE, ...).
-	api.Any("/invoices", stripped)
+	// Only POST is proxied here: GET /invoices has its own handler above, and Gin panics on a duplicate route (api.Any includes GET).
+	api.POST("/invoices", stripped)
 
 	// A wildcard route "/invoices/*path" next to "/invoices/:id" makes Gin panic, so deeper paths come through NoRoute.
 	// NoRoute takes a function that Gin calls for every request that matched no route.

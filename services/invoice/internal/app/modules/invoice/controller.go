@@ -18,7 +18,7 @@ import (
 type invoiceService interface {
 	Create(ctx context.Context, req CreateInvoiceRequest) (Invoice, error)
 	Get(ctx context.Context, id string) (Invoice, error)
-	List(ctx context.Context, q ListInvoicesQuery) (listquery.Page[Invoice], error)
+	List(ctx context.Context, q invoiceapi.ListQuery) (listquery.Page[Invoice], error)
 }
 
 // Controller is the HTTP layer of the invoice module.
@@ -57,7 +57,7 @@ func (ctl *Controller) get(c *gin.Context) {
 }
 
 func (ctl *Controller) list(c *gin.Context) {
-	var q ListInvoicesQuery
+	var q invoiceapi.ListQuery
 	if err := c.ShouldBindQuery(&q); err != nil {
 		bindErr := fmt.Errorf("%w: %w", apperr.ErrInvalid, err)
 		filters.WriteError(c, bindErr)

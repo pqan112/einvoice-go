@@ -1039,7 +1039,7 @@ Phần trên giữ nguyên làm lịch sử. Sau đó đổi thêm một bước
 
 - **Query string binding:** `c.ShouldBindQuery(&q)` đọc `?page=2&limit=10` vào struct, theo tag `form:"tên"`. Khác `ShouldBindJSON` (đọc body JSON theo tag `json`).
 - **`default=` trong tag `form`:** `form:"page,default=1"` điền giá trị khi client không gửi. Chỉ chạy trong tag `form`; `binding:"min=1"` chạy sau khi đã điền default.
-- **Struct nhúng (embedding):** field không có tên (`listquery.Params` trong `ListInvoicesQuery`). Field và method được "đẩy lên": `q.Page` nghĩa là `q.Params.Page`. Gin bind cả field của struct nhúng, nên mỗi resource tự thêm filter riêng mà dùng chung phần phân trang.
+- **Struct nhúng (embedding):** field không có tên (`listquery.Params` trong `invoiceapi.ListQuery`). Field và method được "đẩy lên": `q.Page` nghĩa là `q.Params.Page`. Gin bind cả field của struct nhúng, nên mỗi resource tự thêm filter riêng mà dùng chung phần phân trang.
 - **Con trỏ làm "tùy chọn":** `CreatedFrom *time.Time` là `nil` khi client không gửi tham số. Nhưng `?createdTo=` (rỗng) được Gin bind thành thời gian zero, không phải `nil`; service đổi cả hai về "không gửi" (`optionalTime`). Định dạng mặc định của Gin cho `time.Time` là RFC3339 (`2026-01-02T15:04:05Z`); dấu `+` trong URL phải viết `%2B`.
 - **Generic `Page[T any]`:** một struct dùng cho mọi loại item; `T` là kiểu item ở chỗ gọi, ví dụ `Page[invoiceapi.Invoice]`. Dùng ở đây vì giữ một định nghĩa cho invoice, product, user (xem `libs/listquery`).
 
@@ -1055,3 +1055,10 @@ Phần trên giữ nguyên làm lịch sử. Sau đó đổi thêm một bước
 
 - Lỗi bind báo tên field Go (`ListInvoicesQuery.Params.Limit`), không phải tên query; chấp nhận ở giai đoạn này.
 - `NewPage` đổi slice `nil` thành `[]`, để JSON không ra `null`.
+
+## Commit 20j: bff list qua typed client và handler riêng
+
+- `GET /api/invoices` không còn là proxy: `invoicemodule.ListInvoices(client)` bind query (`c.ShouldBindQuery`, lỗi bọc `apperr.ErrInvalid` thành 400), gọi `client.ListInvoices`, ghi page bằng `dto.WriteJSON`. Chỉ kiểm tra hình dạng (tag `binding`); luật nghiệp vụ (whitelist `sortBy`, `createdFrom <= createdTo`) vẫn ở invoice, bff lặp lại message 400 của invoice.
+- Struct query chuyển thành `invoiceapi.ListQuery` (một hợp đồng cho bff bind, client gửi, invoice bind).
+- Route: `api.GET("/invoices", ...)` + `api.POST("/invoices", stripped)`. Không giữ `api.Any` vì Any gồm GET, Gin panic khi trùng route. POST và đường dẫn sâu hơn vẫn đi proxy.
+- `?limit=0` bị bff chặn: invoice không nhận request nào.

@@ -138,3 +138,9 @@ Go khai báo method **bên ngoài** struct, bằng receiver: `func (c *Client) G
 - **Typed client** giải mã response thành struct `Invoice`, nên code bff dùng được dữ liệu: kiểm tra status, gộp nhiều service, đổi dạng response, ánh xạ lỗi sang 404/400.
 
 Hiện tại handler này chưa làm gì thêm ngoài chuyển tiếp, nên proxy là đủ về mặt chức năng. Nó dùng typed client vì commit 14 dạy cách gọi service-to-service có kiểu (bản NestJS là TCP client). Typed client cũng sẽ cần ở các luồng bff tự gọi invoice (ví dụ webhook Stripe đặt `PAID`). Nếu chỉ cần pass-through, chuyển route này sang proxy là hợp lý.
+
+## Commit 20j: ListInvoices và hàm generic `getJSON[T]`
+
+- **`ListQuery.Values() url.Values`:** client dựng query string từ struct có kiểu, không chuyển tiếp nguyên `RawQuery`. Bỏ qua giá trị rỗng và thời gian zero (Gin bind `?createdTo=` thành zero time, gửi "0001-01-01T00:00:00Z" sẽ lọc sai). Ngày dùng `time.RFC3339Nano`.
+- **`getJSON[T any](ctx, c, u, what)`:** hàm generic dùng chung cho `GetInvoice` (T = `Invoice`) và `ListInvoices` (T = `listquery.Page[Invoice]`). Là hàm thường, không phải method, vì method của Go không có type parameter riêng. Hành vi giữ nguyên: decode trước khi kiểm tra status, 404/400 map sang `apperr`.
+- `ListInvoices` copy URL (`listURL := *c.invoicesURL`) trước khi gán `RawQuery`, để không sửa URL dùng chung.
