@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (20o xong, chờ commit).
-- **Commit tiếp theo:** 20p.
+- **Commit đang làm:** chưa có (21 xong, chờ commit).
+- **Commit tiếp theo:** 22 (20p hoãn tới khi có Kafka, 20q tuỳ chọn để cuối).
 
 ## Việc cần làm ở commit sau
 
@@ -66,6 +66,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Review list
 
+- Commit 21: chưa chạy live. Chạy `make up`, `make run-product` (log migration version 1), `make psql` rồi `\dt` thấy `products` + `goose_db_version`; chạy lần hai không áp dụng lại; tắt Postgres rồi chạy product phải thoát lỗi; `make sqlc` hai lần không diff. Chưa kiểm: bind mount hay named volume cho `postgres_data` (đang dùng named volume).
+
 - Commit 20o: chưa chạy live (`make run-all`): POST `{}` → 400 có `errors`; `GET /api/invoices/abc` → 400; id lạ → 404; DELETE → 204 không body; body > 1 MiB → 413.
 - Commit 20n: chưa chạy live (`make run-all`): GET 200, GET id lạ 404, POST 201, PUT trên SENT 409, DELETE 204, log outbound còn `process_id`. `send` nhận `ctx` nhưng không dùng trong thân (req đã mang ctx).
 
@@ -110,3 +112,4 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-14 — **Commit 20m:** `go-querystring v1.2.0` thay `ListQuery.Values()` và `?hard=true` viết tay; `invoiceapi.IDParam` + `filters.BindURI` (tag `uri`, `mongodb`) ở bff và invoice; `CreatedFrom/To` thành `time.Time`; rule mới no-magic trong `coding.md`. Reviewer PASS sau 1 vòng sửa (hằng tag name). `make check` xanh, chưa chạy live. Lesson 20m.
 - 2026-12-14 — **Commit 20n:** tách `doJSON` trong `libs/invoiceapi/do.go` thành `buildRequest`, `send`, `decode[T]`, `mapError`; hành vi không đổi. Bỏ resty (không generic, thêm dependency), code ở lại `invoiceapi` (helper chung ở `httpclient` khi có productapi, commit 22). Reviewer PASS sau 1 vòng sửa (`ctx` cho `send`, 3 comment). `make check` xanh, chưa chạy live. Lesson 20n.
 - 2026-12-14 — **Commit 20o:** `libs/filters/handler.go`: `HandlerFunc`, `Wrap`, một `Bind[T]` nhận method value (thay `BindJSON/URI/Query`); controller invoice và bff trả `error`; `routes.go` ở hai module, bff `Register(r, client)`. bff giữ closure factory. Reviewer PASS sau 1 vòng sửa (comment). `make check` xanh, chưa chạy live. Lesson 20o.
+- 2026-12-14 — **Commit 21:** `libs/postgres` (Connect: pgxpool + Ping; Migrate: goose thư viện + embed.FS + session locker), service `services/product` (cổng 8082, chưa có module), migration `products` + query `GetProduct` (sqlc v1.31.1 qua `go run`), `postgres:18-alpine` trong compose, Makefile `run-product`/`sqlc`/`psql`. Quyết định: migration chạy lúc khởi động, `price bigint`, không pgadmin (DBeaver). Coder tự thêm network compose `einvoice` ngoài plan, đã bỏ. Reviewer PASS sau 1 vòng sửa. `make check` xanh, chưa chạy live. Lesson 21.
