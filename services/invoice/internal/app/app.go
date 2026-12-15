@@ -11,9 +11,9 @@ import (
 	"github.com/pqan/einvoice/libs/filters"
 	"github.com/pqan/einvoice/libs/health"
 	"github.com/pqan/einvoice/libs/middlewares"
-	invoicemodule "github.com/pqan/einvoice/services/invoice/internal/app/modules/invoice"
 	"github.com/pqan/einvoice/services/invoice/internal/config"
 	"github.com/pqan/einvoice/services/invoice/internal/infra"
+	invoicemodule "github.com/pqan/einvoice/services/invoice/internal/modules/invoice"
 )
 
 // maxBodyBytes caps a request body (1 MiB); a bigger one gets 413.

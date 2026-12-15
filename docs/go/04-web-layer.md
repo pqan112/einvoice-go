@@ -522,7 +522,7 @@ libs/dto/           response.go                    (NestJS: libs/interfaces/gate
 libs/config/        config.go                      (NestJS: libs/configuration)
 services/<svc>/internal/config/             (NestJS: src/configuration)
 services/<svc>/internal/app/app.go                 (NestJS: src/app/app.module.ts)
-services/<svc>/internal/app/modules/docs|invoice/  (NestJS: src/app/modules/<x>)
+services/<svc>/internal/modules/docs|invoice/  (NestJS: src/app/modules/<x>)
 ```
 
 `main.go` chỉ nạp config, tạo logger, gọi `app.New(cfg, logger)` lấy `http.Handler`, rồi chạy server. Thứ tự middleware vẫn là `ProcessID` ngoài cùng, `RequestLog` trong.
@@ -530,7 +530,7 @@ services/<svc>/internal/app/modules/docs|invoice/  (NestJS: src/app/modules/<x>)
 ### Lựa chọn đã bỏ
 
 - Giữ `libs/httpx` làm một package: sẽ phình khi commit 13 thêm error handler.
-- Đặt `internal/modules` ngang `internal/app`: NestJS để modules trong `app/`, đi theo để đối chiếu dễ.
+- Đặt `internal/modules` ngang `internal/app`: ở 12a bỏ vì NestJS để modules trong `app/`, đi theo để đối chiếu dễ. Commit 21a đảo lại: `app/` gồm `app.go` (wiring) và `modules/` (feature) là hai vai trò khác nhau, nên `modules/` ra ngang hàng `config/`, `infra/`, `db/`.
 
 ### Cần nhớ
 
@@ -1195,8 +1195,8 @@ Một hàm generic nhận method value của Gin (`c.ShouldBindJSON`, `c.ShouldB
 
 | Module | File | Route |
 | ------ | ---- | ----- |
-| invoice | `services/invoice/internal/app/modules/invoice/routes.go` | `POST/GET /invoices`, `GET/PUT/DELETE /invoices/:id` |
-| bff | `services/bff/internal/app/modules/invoice/routes.go` | cùng 5 route, trên nhóm `/api` |
+| invoice | `services/invoice/internal/modules/invoice/routes.go` | `POST/GET /invoices`, `GET/PUT/DELETE /invoices/:id` |
+| bff | `services/bff/internal/modules/invoice/routes.go` | cùng 5 route, trên nhóm `/api` |
 
 - `filters.Wrap(...)` bọc handler ngay tại chỗ khai báo route; controller không còn code Gin thừa.
 - bff giữ closure factory (`getInvoice(client)`, giờ không export) vì chỉ `routes.go` dùng; `app.go` chỉ gọi `invoicemodule.Register(api, invoiceClient)`.

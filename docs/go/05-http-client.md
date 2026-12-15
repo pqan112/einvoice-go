@@ -25,7 +25,7 @@
 
 - `D:\workspace\einvoice\apps\bff\src\app\app.controller.ts` + `app.module.ts` (ClientsModule TCP 3301): `ClientProxy.send('get_invoice', 1)`. Go: HTTP + `invoiceapi.Client`.
 - (commit 15) `D:\workspace\einvoice\libs\configuration\src\lib\tcp.config.ts` (commit `9b8e9ce`): provider TCP dùng chung cho các service. Go: `libs/httpclient.Config`. Khác: NestJS để host/port mỗi service trong config chung; Go chỉ chung timeout + transport, `INVOICE_URL` vẫn nằm trong config từng service.
-- `apps\api\src\main.ts` (connectMicroservice) + `app.controller.ts` (`@MessagePattern('get_invoice')`): Go: route `GET /invoices/{id}` trong `services/invoice/internal/app/modules/invoice/invoice.go`.
+- `apps\api\src\main.ts` (connectMicroservice) + `app.controller.ts` (`@MessagePattern('get_invoice')`): Go: route `GET /invoices/{id}` trong `services/invoice/internal/modules/invoice/invoice.go`.
 
 (commit 16) Interceptor NestJS `libs/interceptors/src/lib/tcpLogging.interceptor.ts` (a329eb4) log Start/End mỗi message TCP. Bản Go: `libs/httpclient/logging.go` bọc Transport, một dòng sau mỗi lời gọi đi.
 
@@ -42,10 +42,10 @@ GET /api/invoices/42 -> bff (invoiceapi.Client) -> GET /invoices/42 -> invoice
 ## Implementation
 
 - `libs/invoiceapi/invoiceapi.go`: `Invoice`, `Client`, `New(baseURL, httpClient)`, `GetInvoice`.
-- `services/bff/internal/app/modules/invoice/controller.go`: controller mỏng, lỗi qua `filters.WriteError`.
+- `services/bff/internal/modules/invoice/controller.go`: controller mỏng, lỗi qua `filters.WriteError`.
 - `services/bff/internal/app/app.go`: (commit 14) `http.Client{Timeout: 5s}` hard-code; (commit 15) thay bằng `httpclient.New(cfg.HTTPClient)`, tạo một lần đầu `New`.
 - (commit 15) `libs/httpclient/httpclient.go`: `Config` (3 biến env `HTTP_CLIENT_*`) + `New`. bff `config.Config` có field `HTTPClient httpclient.Config`; env và validator tự đi vào struct lồng.
-- (commit 15) `services/bff/internal/app/modules/invoice/invoice.go`: `New(target, transport, logger)` gán `ReverseProxy.Transport`.
+- (commit 15) `services/bff/internal/modules/invoice/invoice.go`: `New(target, transport, logger)` gán `ReverseProxy.Transport`.
 
 ## Important code
 

@@ -79,7 +79,7 @@ Thuật ngữ mới:
 - **Minor units**: tiền lưu bằng số nguyên đơn vị nhỏ nhất (`int64`), không dùng `float64` vì sai số làm tròn.
 - **Làm tròn half-up bằng số nguyên**: `(total*rate + 50) / 100`. (Đã thay bằng công thức per-unit ở commit 20f.)
 
-Cấu trúc `services/invoice/internal/app/modules/invoice/`:
+Cấu trúc `services/invoice/internal/modules/invoice/`:
 
 ```text
 controller.go  Gin: bind JSON -> service -> WriteJSON (201 create, 200 get)
@@ -220,7 +220,7 @@ vatAmount   = sum(lineVat)
 subtotal    = totalAmount - vatAmount        // chỉ có trong response (toResponse)
 ```
 
-Code: `calcAmounts` trong `services/invoice/internal/app/modules/invoice/service.go` (hàm thuần: không ctx, không log, không I/O).
+Code: `calcAmounts` trong `services/invoice/internal/modules/invoice/service.go` (hàm thuần: không ctx, không log, không I/O).
 
 Ví dụ 1: `unitPrice 1000, vat 10%, quantity 3` -> `unitVat 100`, `unitGross 1100`, `total 3300`, `vatAmount 300`, `subtotal 3000`.
 

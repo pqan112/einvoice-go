@@ -13,9 +13,9 @@ import (
 	"github.com/pqan/einvoice/libs/httpclient"
 	"github.com/pqan/einvoice/libs/invoiceapi"
 	"github.com/pqan/einvoice/libs/middlewares"
-	docsmodule "github.com/pqan/einvoice/services/bff/internal/app/modules/docs"
-	invoicemodule "github.com/pqan/einvoice/services/bff/internal/app/modules/invoice"
 	"github.com/pqan/einvoice/services/bff/internal/config"
+	docsmodule "github.com/pqan/einvoice/services/bff/internal/modules/docs"
+	invoicemodule "github.com/pqan/einvoice/services/bff/internal/modules/invoice"
 )
 
 // APIPrefix is the public prefix; bff strips it before forwarding.

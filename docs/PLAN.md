@@ -4,12 +4,12 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (21 xong, chờ commit).
+- **Commit đang làm:** chưa có (21a xong, chờ commit).
 - **Commit tiếp theo:** 22 (20p hoãn tới khi có Kafka, 20q tuỳ chọn để cuối).
 
 ## Việc cần làm ở commit sau
 
-- **Commit 22 (product API):** khi tạo invoice phải validate `productId` tồn tại (invoice service gọi product, hoặc kiểm tra qua client). NestJS bỏ qua bước này. Điểm cần làm: `TODO(commit 22)` trong `services/invoice/internal/app/modules/invoice/service.go`.
+- **Commit 22 (product API):** khi tạo invoice phải validate `productId` tồn tại (invoice service gọi product, hoặc kiểm tra qua client). NestJS bỏ qua bước này. Điểm cần làm: `TODO(commit 22)` trong `services/invoice/internal/modules/invoice/service.go`.
 - **List API (pagination, filter, search, sort) cho invoice, product, user, ...:** làm ở commit sau, không thuộc commit 20. Thiết kế chung, viết một lần ở `libs/` (ví dụ `libs/listquery`) rồi mỗi service dùng lại:
   - Phân trang: `page` + `limit` (có giới hạn tối đa); response gồm `items` và `meta {page, limit, total, totalPages}`.
   - Sắp xếp: `sortBy` (chỉ nhận field trong whitelist của từng resource) + `sortOrder` (`asc` | `desc`); field lạ trả 400.
@@ -35,6 +35,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Nhật ký
 
+- 2026-12-15 — **Commit 21a:** `internal/app/modules/` → `internal/modules/` ở bff và invoice, `internal/app/app.go` giữ lại (wiring); đảo lựa chọn của 12a. Cập nhật `coding.md`, docs go/04-06, comment `infra.go`. `make check` xanh, chưa chạy live, light path (không planner/reviewer). Lesson 21a.
 - 2026-12-09 — **Commit 01:** dựng bộ workflow: `CLAUDE.md`, `.claude/` (rules, skills, agents), `.githooks/`, tag memorygraph `einvoice-go`. Stack đề xuất: ServeMux (sau đó Gin ở 18a), mongo-driver v2, pgx + sqlc + goose, franz-go, grpc + buf, slog, DI thủ công.
 - 2026-12-09 — **Commit 02:** topic doc `docs/go/02-go-modules-and-layout.md` (modules, `go.mod`, `internal/`, toolchain, lab thật go1.27.4). Chốt module path `github.com/pqan/einvoice`; xoá agent `docs-writer` (coder viết topic doc, main viết lesson + PLAN).
 

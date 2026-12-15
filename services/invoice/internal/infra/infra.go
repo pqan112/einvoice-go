@@ -1,7 +1,8 @@
 // Package infra holds the shared infrastructure of the invoice service (database).
 //
-// It is its own package, not part of internal/app: app imports the modules, so a module
-// importing app for the Infra type would be an import cycle (Go refuses to compile it).
+// It is its own package, not part of internal/app or internal/modules: app imports the
+// modules and modules need Infra, so putting it in either would be an import cycle (Go
+// refuses to compile it).
 package infra
 
 import (

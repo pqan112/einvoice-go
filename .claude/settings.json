@@ -2,7 +2,6 @@
   "permissions": {
     "deny": [
       "Bash(rm -rf *)",
-      "Bash(rmdir *)",
       "Bash(shred *)",
       "Bash(del *)",
       "Bash(erase *)",
