@@ -1,4 +1,4 @@
-package invoiceapi
+package httpclient
 
 import (
 	"bytes"
@@ -18,23 +18,23 @@ const (
 	mimeJSON          = "application/json"
 )
 
-// doJSON sends method to u and decodes the invoice envelope. T is the type of "data" at the call site,
-// for example Invoice. c is a pointer because one Client is shared and only read. what names the call in error messages.
-// body is JSON-encoded when it is not nil (any: PUT sends EditInvoiceRequest, GET and DELETE send nothing).
+// DoJSON sends method to u and decodes the service envelope. T is the type of "data" at the call site,
+// for example invoiceapi.Invoice. client is a pointer because one http.Client is shared and only read. what names the call in error messages.
+// body is JSON-encoded when it is not nil (any: PUT sends a request struct, GET and DELETE send nothing).
 // It is a function, not a method, because Go methods cannot have their own type parameters.
 // It is a pipeline of three steps: buildRequest, send, decode (which calls mapError on a bad status).
-func doJSON[T any](ctx context.Context, c *Client, method string, u *url.URL, body any, what string) (T, error) {
+func DoJSON[T any](ctx context.Context, client *http.Client, method string, u *url.URL, body any, what string) (T, error) {
 	var zero T
 	req, err := buildRequest(ctx, method, u, body, what)
 	if err != nil {
 		return zero, err
 	}
 
-	resp, err := c.send(ctx, req, what)
+	resp, err := send(client, req, what)
 	if err != nil {
 		return zero, err
 	}
-	// defer runs when doJSON returns; the body must be closed to give the connection back to the pool.
+	// defer runs when DoJSON returns; the body must be closed to give the connection back to the pool.
 	// The function that gets the response closes it, so decode only reads.
 	// The Close error is ignored: nothing useful can be done once the body is read.
 	defer func() { _ = resp.Body.Close() }()
@@ -48,14 +48,14 @@ func buildRequest(ctx context.Context, method string, u *url.URL, body any, what
 	if body != nil {
 		payload, err := json.Marshal(body)
 		if err != nil {
-			return nil, fmt.Errorf("invoiceapi: encode %s: %w", what, err)
+			return nil, fmt.Errorf("httpclient: encode %s: %w", what, err)
 		}
 		bodyReader = bytes.NewReader(payload)
 	}
 
 	req, err := http.NewRequestWithContext(ctx, method, u.String(), bodyReader)
 	if err != nil {
-		return nil, fmt.Errorf("invoiceapi: build request to %s: %w", what, err)
+		return nil, fmt.Errorf("httpclient: build request to %s: %w", what, err)
 	}
 	if bodyReader != nil {
 		req.Header.Set(headerContentType, mimeJSON)
@@ -64,19 +64,18 @@ func buildRequest(ctx context.Context, method string, u *url.URL, body any, what
 }
 
 // send runs the request through the shared http.Client (timeouts, logging and X-Process-Id transports live there).
-// ctx is already inside req (NewRequestWithContext), so it cancels the call; it is a parameter so every I/O function takes ctx first.
-// c is a pointer because one Client is shared and only read.
-func (c *Client) send(ctx context.Context, req *http.Request, what string) (*http.Response, error) {
-	resp, err := c.httpClient.Do(req)
+// ctx is already inside req (NewRequestWithContext), so it cancels the call.
+func send(client *http.Client, req *http.Request, what string) (*http.Response, error) {
+	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("invoiceapi: %s: %w", what, err)
+		return nil, fmt.Errorf("httpclient: %s: %w", what, err)
 	}
 	return resp, nil
 }
 
 // decode reads the answer: 204 gives the zero value, 200 and 201 give envelope.Data, other statuses go to mapError.
-// It does not close the body: doJSON does.
-// T is the type of the envelope "data", set at the call site (for example Invoice).
+// It does not close the body: DoJSON does.
+// T is the type of the envelope "data", set at the call site (for example invoiceapi.Invoice).
 func decode[T any](resp *http.Response, what string) (T, error) {
 	var zero T
 
@@ -93,12 +92,12 @@ func decode[T any](resp *http.Response, what string) (T, error) {
 		return zero, mapError(what, resp.StatusCode, envelope.Message)
 	}
 	if decodeErr != nil {
-		return zero, fmt.Errorf("invoiceapi: decode %s: %w", what, decodeErr)
+		return zero, fmt.Errorf("httpclient: decode %s: %w", what, decodeErr)
 	}
 	return envelope.Data, nil
 }
 
-// upstreamError is a 4xx answer of the invoice service. Error() is the upstream message as is,
+// upstreamError is a 4xx answer of another service. Error() is the upstream message as is,
 // so bff repeats it to its client; Unwrap() is the domain sentinel for errors.Is.
 type upstreamError struct {
 	message  string
@@ -125,6 +124,6 @@ func mapError(what string, status int, message string) error {
 	case http.StatusConflict:
 		return &upstreamError{message: message, sentinel: apperr.ErrConflict}
 	default:
-		return fmt.Errorf("invoiceapi: %s: status %d: %s", what, status, message)
+		return fmt.Errorf("httpclient: %s: status %d: %s", what, status, message)
 	}
 }

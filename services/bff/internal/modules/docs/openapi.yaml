@@ -5,6 +5,7 @@ info:
 tags:
   - name: health
   - name: invoices
+  - name: products
 paths:
   /health/liveness:
     get:
@@ -303,6 +304,240 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /api/products:
+    post:
+      tags: [products]
+      operationId: createProduct
+      summary: Create a product. Price is in minor units (cents).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductRequest"
+      responses:
+        "201":
+          description: The created product.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "400":
+          description: Invalid body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: A product with this sku already exists (a soft-deleted product does not count).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Body larger than 1 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    get:
+      tags: [products]
+      operationId: listProducts
+      summary: List products with pagination, search and sort (soft-deleted products are hidden).
+      parameters:
+        - name: page
+          in: query
+          description: Page number, starting at 1.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 1
+        - name: limit
+          in: query
+          description: Items per page.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: sortBy
+          in: query
+          description: Sort field.
+          schema:
+            type: string
+            enum: [createdAt, name, price]
+            default: createdAt
+        - name: sortOrder
+          in: query
+          description: Sort direction.
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - name: q
+          in: query
+          description: Case-insensitive partial match on name or sku (plain text, no wildcards).
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: One page of products (items is [] past the last page).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+        "400":
+          description: Invalid query (bad page, limit, sortBy or sortOrder).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/products/{id}:
+    get:
+      tags: [products]
+      operationId: getProduct
+      summary: Get one product.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product uuid.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The product.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "400":
+          description: Malformed id.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No product with this id (or it is soft-deleted).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      tags: [products]
+      operationId: updateProduct
+      summary: Replace every field of a product.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product uuid.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductRequest"
+      responses:
+        "200":
+          description: The updated product.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "400":
+          description: Malformed id or invalid body.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No product with this id (or it is soft-deleted).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Another product already uses this sku.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Body larger than 1 MiB.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags: [products]
+      operationId: deleteProduct
+      summary: Delete a product. Soft by default (hidden from get and list); hard=true removes the row.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product uuid.
+          schema:
+            type: string
+            format: uuid
+        - name: hard
+          in: query
+          description: true removes the row for good, also a soft-deleted one. Default false.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "204":
+          description: Deleted. No body.
+        "400":
+          description: Malformed id or hard is not a boolean.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: No product with this id (soft delete of an already soft-deleted product is also 404).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "500":
+          description: Internal error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
     ClientInfo:
@@ -483,6 +718,104 @@ components:
           type: string
         data:
           $ref: "#/components/schemas/InvoiceList"
+    ProductRequest:
+      type: object
+      required: [name, sku, unit, price, vatRate]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Not blank (whitespace only is rejected).
+        description:
+          type: string
+          maxLength: 2000
+        sku:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Not blank. Unique among products that are not soft-deleted.
+        unit:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: Not blank. Example piece, hour.
+        price:
+          type: integer
+          format: int64
+          description: Net price of one unit in minor units (cents), before VAT.
+          minimum: 0
+          maximum: 1000000000
+        vatRate:
+          type: integer
+          format: int32
+          description: Percent.
+          minimum: 0
+          maximum: 100
+    Product:
+      type: object
+      required: [id, name, sku, unit, price, vatRate, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+          description: Absent when the product has no description.
+        sku:
+          type: string
+        unit:
+          type: string
+        price:
+          type: integer
+          format: int64
+          description: Net price of one unit in minor units (cents), before VAT.
+        vatRate:
+          type: integer
+          format: int32
+          description: Percent.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ProductResponse:
+      type: object
+      required: [message, statusCode, data]
+      properties:
+        message:
+          type: string
+        statusCode:
+          type: integer
+        processId:
+          type: string
+        data:
+          $ref: "#/components/schemas/Product"
+    ProductList:
+      type: object
+      required: [items, meta]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        meta:
+          $ref: "#/components/schemas/ListMeta"
+    ProductListResponse:
+      type: object
+      required: [message, statusCode, data]
+      properties:
+        message:
+          type: string
+        statusCode:
+          type: integer
+        processId:
+          type: string
+        data:
+          $ref: "#/components/schemas/ProductList"
     ErrorResponse:
       type: object
       required: [message, statusCode]

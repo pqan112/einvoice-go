@@ -11,8 +11,68 @@ import (
 	"github.com/google/uuid"
 )
 
+const countProducts = `-- name: CountProducts :one
+SELECT count(*) FROM products
+WHERE deleted_at IS NULL
+  AND (
+    $1::text = ''
+    OR strpos(lower(name), lower($1::text)) > 0
+    OR strpos(lower(sku), lower($1::text)) > 0
+  )
+`
+
+// search is a plain substring (strpos), not LIKE, so % and _ need no escaping. Empty search matches all.
+// It is named search, not q: sqlc would turn q into q_ (clash with the Queries receiver).
+// shortcut: full scan, upgrade to a pg_trgm GIN index when the table grows.
+func (q *Queries) CountProducts(ctx context.Context, search string) (int64, error) {
+	row := q.db.QueryRow(ctx, countProducts, search)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const createProduct = `-- name: CreateProduct :one
+INSERT INTO products (name, description, sku, unit, price, vat_rate)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, name, description, sku, unit, price, vat_rate, created_at, updated_at, deleted_at
+`
+
+type CreateProductParams struct {
+	Name        string
+	Description *string
+	Sku         string
+	Unit        string
+	Price       int64
+	VatRate     int32
+}
+
+func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (Product, error) {
+	row := q.db.QueryRow(ctx, createProduct,
+		arg.Name,
+		arg.Description,
+		arg.Sku,
+		arg.Unit,
+		arg.Price,
+		arg.VatRate,
+	)
+	var i Product
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.Sku,
+		&i.Unit,
+		&i.Price,
+		&i.VatRate,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const getProduct = `-- name: GetProduct :one
-SELECT id, name, description, sku, unit, price, vat_rate, created_at, updated_at FROM products WHERE id = $1
+SELECT id, name, description, sku, unit, price, vat_rate, created_at, updated_at, deleted_at FROM products WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (Product, error) {
@@ -28,6 +88,143 @@ func (q *Queries) GetProduct(ctx context.Context, id uuid.UUID) (Product, error)
 		&i.VatRate,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const hardDeleteProduct = `-- name: HardDeleteProduct :execrows
+DELETE FROM products WHERE id = $1
+`
+
+// Hard delete has no deleted_at filter: it also purges a soft-deleted row.
+func (q *Queries) HardDeleteProduct(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, hardDeleteProduct, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const listProducts = `-- name: ListProducts :many
+SELECT id, name, description, sku, unit, price, vat_rate, created_at, updated_at, deleted_at FROM products
+WHERE deleted_at IS NULL
+  AND (
+    $1::text = ''
+    OR strpos(lower(name), lower($1::text)) > 0
+    OR strpos(lower(sku), lower($1::text)) > 0
+  )
+ORDER BY
+  CASE WHEN $2::text = 'name' AND NOT $3::bool THEN name END ASC,
+  CASE WHEN $2::text = 'name' AND $3::bool THEN name END DESC,
+  CASE WHEN $2::text = 'price' AND NOT $3::bool THEN price END ASC,
+  CASE WHEN $2::text = 'price' AND $3::bool THEN price END DESC,
+  CASE WHEN $2::text = 'created_at' AND NOT $3::bool THEN created_at END ASC,
+  CASE WHEN $2::text = 'created_at' AND $3::bool THEN created_at END DESC,
+  CASE WHEN NOT $3::bool THEN id END ASC,
+  CASE WHEN $3::bool THEN id END DESC
+LIMIT $5::bigint OFFSET $4::bigint
+`
+
+type ListProductsParams struct {
+	Search    string
+	SortField string
+	SortDesc  bool
+	RowOffset int64
+	RowLimit  int64
+}
+
+// Dynamic sort without string building: one CASE per allowed column, only the matching one is not NULL.
+// sort_field must match the values in productSortFields (service.go). id is the tie-breaker.
+// shortcut: ORDER BY CASE cannot use an index, upgrade when sorting a big table is slow.
+func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]Product, error) {
+	rows, err := q.db.Query(ctx, listProducts,
+		arg.Search,
+		arg.SortField,
+		arg.SortDesc,
+		arg.RowOffset,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Product
+	for rows.Next() {
+		var i Product
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.Sku,
+			&i.Unit,
+			&i.Price,
+			&i.VatRate,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const softDeleteProduct = `-- name: SoftDeleteProduct :execrows
+UPDATE products SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) SoftDeleteProduct(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, softDeleteProduct, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const updateProduct = `-- name: UpdateProduct :one
+UPDATE products
+SET name = $2, description = $3, sku = $4, unit = $5, price = $6, vat_rate = $7, updated_at = now()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id, name, description, sku, unit, price, vat_rate, created_at, updated_at, deleted_at
+`
+
+type UpdateProductParams struct {
+	ID          uuid.UUID
+	Name        string
+	Description *string
+	Sku         string
+	Unit        string
+	Price       int64
+	VatRate     int32
+}
+
+func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (Product, error) {
+	row := q.db.QueryRow(ctx, updateProduct,
+		arg.ID,
+		arg.Name,
+		arg.Description,
+		arg.Sku,
+		arg.Unit,
+		arg.Price,
+		arg.VatRate,
+	)
+	var i Product
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.Sku,
+		&i.Unit,
+		&i.Price,
+		&i.VatRate,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
 	)
 	return i, err
 }

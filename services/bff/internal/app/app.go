@@ -13,9 +13,11 @@ import (
 	"github.com/pqan/einvoice/libs/httpclient"
 	"github.com/pqan/einvoice/libs/invoiceapi"
 	"github.com/pqan/einvoice/libs/middlewares"
+	"github.com/pqan/einvoice/libs/productapi"
 	"github.com/pqan/einvoice/services/bff/internal/config"
 	docsmodule "github.com/pqan/einvoice/services/bff/internal/modules/docs"
 	invoicemodule "github.com/pqan/einvoice/services/bff/internal/modules/invoice"
+	productmodule "github.com/pqan/einvoice/services/bff/internal/modules/product"
 )
 
 // APIPrefix is the public prefix; bff strips it before forwarding.
@@ -52,6 +54,8 @@ func New(cfg config.Config) (http.Handler, error) {
 	api := engine.Group(APIPrefix)
 	invoiceClient := invoiceapi.New(cfg.InvoiceURL, client)
 	invoicemodule.Register(api, invoiceClient)
+	productClient := productapi.New(cfg.ProductURL, client)
+	productmodule.Register(api, productClient)
 
 	// Step 1: remove "/api" from the path, so /api/invoices/1/pdf reaches invoice as /invoices/1/pdf.
 	// http.StripPrefix wants an http.Handler: an interface with one method, ServeHTTP(w, r).

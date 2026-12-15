@@ -30,7 +30,7 @@ help:
 	@$(info   run-invoice   go run invoice$(comma) port 8081)
 	@$(info   run-bff       go run bff$(comma) port 8080)
 	@$(info   run-product   go run product$(comma) port 8082)
-	@$(info   run-all       run invoice and bff together with colored logs$(comma) Ctrl+C stops both)
+	@$(info   run-all       run invoice$(comma) bff and product together with colored logs$(comma) Ctrl+C stops all)
 	@$(info   bins          build bin/invoice.exe$(comma) bin/bff.exe and bin/product.exe)
 	@$(info Infra)
 	@$(info   up            provider compose up -d)
@@ -76,7 +76,7 @@ run-bff:
 run-product:
 	go run $(PRODUCT)
 
-# -j2 runs the two targets at the same time (without it make would wait for invoice to exit before bff).
+# scripts/run-all.ps1 runs `make -j3`: the three targets run at the same time (without -j make would wait for invoice to exit before bff).
 run-all:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-all.ps1
 

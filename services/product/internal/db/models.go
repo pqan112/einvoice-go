@@ -14,11 +14,12 @@ import (
 type Product struct {
 	ID          uuid.UUID
 	Name        string
-	Description pgtype.Text
+	Description *string
 	Sku         string
 	Unit        string
 	Price       int64
 	VatRate     int32
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	DeletedAt   pgtype.Timestamptz
 }

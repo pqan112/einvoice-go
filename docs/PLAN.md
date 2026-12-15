@@ -4,12 +4,12 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (21a xong, chờ commit).
-- **Commit tiếp theo:** 22 (20p hoãn tới khi có Kafka, 20q tuỳ chọn để cuối).
+- **Commit đang làm:** chưa có (22 xong, chờ commit).
+- **Commit tiếp theo:** 20q (huma thay yaml tay, user chọn làm ngay sau 22). Sau đó 22a (validate `productId`); 20p hoãn tới khi có Kafka.
 
 ## Việc cần làm ở commit sau
 
-- **Commit 22 (product API):** khi tạo invoice phải validate `productId` tồn tại (invoice service gọi product, hoặc kiểm tra qua client). NestJS bỏ qua bước này. Điểm cần làm: `TODO(commit 22)` trong `services/invoice/internal/modules/invoice/service.go`.
+- **Commit 22a (validate productId):** khi tạo invoice phải validate `productId` tồn tại (invoice service gọi product qua `libs/productapi`). NestJS bỏ qua bước này. Cần chọn: gọi N lần hay endpoint batch; invoice lấy name/price từ product hay từ client. Điểm cần làm: `TODO(commit 22a)` trong `services/invoice/internal/modules/invoice/service.go`.
 - **List API (pagination, filter, search, sort) cho invoice, product, user, ...:** làm ở commit sau, không thuộc commit 20. Thiết kế chung, viết một lần ở `libs/` (ví dụ `libs/listquery`) rồi mỗi service dùng lại:
   - Phân trang: `page` + `limit` (có giới hạn tối đa); response gồm `items` và `meta {page, limit, total, totalPages}`.
   - Sắp xếp: `sortBy` (chỉ nhận field trong whitelist của từng resource) + `sortOrder` (`asc` | `desc`); field lạ trả 400.
@@ -35,6 +35,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Nhật ký
 
+- 2026-12-15 — **Commit 22:** product CRUD + list phân trang (`services/product/internal/modules/product`, sqlc: sort bằng `CASE`, search `strpos`), xóa mềm `deleted_at` + `?hard=true` (migration 00002, unique index một phần trên `sku`), `libs/productapi`, bff `/api/products`, `DoJSON` chuyển sang `libs/httpclient`. `productId` của invoice hoãn sang 22a; OpenAPI vẫn yaml tay, huma (20q) ngay sau. Reviewer PASS sau 1 vòng sửa. `make check` xanh, chưa chạy live. Lesson 22.
 - 2026-12-15 — **Commit 21a:** `internal/app/modules/` → `internal/modules/` ở bff và invoice, `internal/app/app.go` giữ lại (wiring); đảo lựa chọn của 12a. Cập nhật `coding.md`, docs go/04-06, comment `infra.go`. `make check` xanh, chưa chạy live, light path (không planner/reviewer). Lesson 21a.
 - 2026-12-09 — **Commit 01:** dựng bộ workflow: `CLAUDE.md`, `.claude/` (rules, skills, agents), `.githooks/`, tag memorygraph `einvoice-go`. Stack đề xuất: ServeMux (sau đó Gin ở 18a), mongo-driver v2, pgx + sqlc + goose, franz-go, grpc + buf, slog, DI thủ công.
 - 2026-12-09 — **Commit 02:** topic doc `docs/go/02-go-modules-and-layout.md` (modules, `go.mod`, `internal/`, toolchain, lab thật go1.27.4). Chốt module path `github.com/pqan/einvoice`; xoá agent `docs-writer` (coder viết topic doc, main viết lesson + PLAN).
@@ -66,6 +67,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-12 — **Commit 15:** `libs/httpclient` (`Config` + `New`, timeout/dial/pool qua env), bff tạo client một lần, typed client và reverse proxy dùng chung Transport. Docs go/05 + lesson 15.
 
 ## Review list
+
+- Commit 22: chưa chạy live. Các bước curl ở mục Quan sát của lesson 22. Chưa kiểm: migration 00002 trên Postgres thật (tên constraint `products_sku_key`), `ORDER BY CASE` + `strpos`, `openapi.yaml` hợp lệ (chưa parse), route invoice sau khi chuyển `DoJSON` (error prefix đổi thành `httpclient:`). `deleted_at` sinh `pgtype.Timestamptz`.
 
 - Commit 21: chưa chạy live. Chạy `make up`, `make run-product` (log migration version 1), `make psql` rồi `\dt` thấy `products` + `goose_db_version`; chạy lần hai không áp dụng lại; tắt Postgres rồi chạy product phải thoát lỗi; `make sqlc` hai lần không diff. Chưa kiểm: bind mount hay named volume cho `postgres_data` (đang dùng named volume).
 

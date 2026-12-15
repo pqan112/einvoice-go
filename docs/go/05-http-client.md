@@ -218,6 +218,13 @@ Hành vi không đổi (cùng text lỗi, cùng status 200/201/204/404/400/409, 
 
 Toàn bộ phần này khoảng 60 dòng `net/http` chuẩn. Resty không generic (`SetResult(&T)` nhận `interface{}`), nên vẫn phải tự decode envelope `dto.Response[T]` và giữ `mapError`: bớt khoảng 15 dòng nhưng thêm dependency và che đúng các bước commit này dạy (dựng, gửi, đóng body, decode, map status).
 
-### Vì sao vẫn ở `libs/invoiceapi`
+### Commit 22: `DoJSON` chuyển sang `libs/httpclient`
+
+Có hai client typed (`invoiceapi`, `productapi`) nên pipeline dùng chung chuyển sang `libs/httpclient/do.go` (đúng quy tắc "code dùng chung vào `libs/` khi có từ 2 nơi dùng").
+
+- `DoJSON[T]` là hàm xuất, nhận `*http.Client` thay vì `*Client`; `send` thành hàm thường. `buildRequest`, `decode`, `mapError` giữ nguyên. Tiền tố lỗi đổi `invoiceapi:` thành `httpclient:`.
+- Mỗi client chỉ còn giữ URL gốc và `*http.Client`, gọi `httpclient.DoJSON[Invoice](ctx, c.httpClient, ...)`.
+
+### Vì sao ban đầu ở `libs/invoiceapi` (lịch sử, commit 20n)
 
 `libs/httpclient` chỉ dựng `*http.Client` (timeout, RoundTripper log và `X-Process-Id`). Mới có một client typed (bff gọi invoice), tách `DoJSON` generic sang `httpclient` bây giờ là code "để dành". Làm khi có `productapi` (commit 22).

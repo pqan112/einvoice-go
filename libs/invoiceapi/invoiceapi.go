@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/go-querystring/query"
 
+	"github.com/pqan/einvoice/libs/httpclient"
 	"github.com/pqan/einvoice/libs/listquery"
 )
 
@@ -73,7 +74,7 @@ func New(baseURL *url.URL, httpClient *http.Client) *Client {
 func (c *Client) GetInvoice(ctx context.Context, id string) (Invoice, error) {
 	// PathEscape keeps an id such as "a/b" inside one path segment.
 	invoiceURL := c.invoicesURL.JoinPath(url.PathEscape(id))
-	return doJSON[Invoice](ctx, c, http.MethodGet, invoiceURL, nil, "get invoice "+id)
+	return httpclient.DoJSON[Invoice](ctx, c.httpClient, http.MethodGet, invoiceURL, nil, "get invoice "+id)
 }
 
 // ListInvoices fetches one page of invoices. c is a pointer because one Client is shared and only read. The query is sent as typed values, never as a raw query string.
@@ -85,19 +86,19 @@ func (c *Client) ListInvoices(ctx context.Context, q ListQuery) (listquery.Page[
 	}
 	listURL := *c.invoicesURL
 	listURL.RawQuery = values.Encode()
-	return doJSON[listquery.Page[Invoice]](ctx, c, http.MethodGet, &listURL, nil, "list invoices")
+	return httpclient.DoJSON[listquery.Page[Invoice]](ctx, c.httpClient, http.MethodGet, &listURL, nil, "list invoices")
 }
 
 // CreateInvoice creates an invoice from req (sent as the JSON body) and returns it. invoice answers 201.
 func (c *Client) CreateInvoice(ctx context.Context, req CreateInvoiceRequest) (Invoice, error) {
-	return doJSON[Invoice](ctx, c, http.MethodPost, c.invoicesURL, req, "create invoice")
+	return httpclient.DoJSON[Invoice](ctx, c.httpClient, http.MethodPost, c.invoicesURL, req, "create invoice")
 }
 
 // EditInvoice replaces the client and items of a created invoice and returns the updated invoice.
 // req is sent as the JSON body.
 func (c *Client) EditInvoice(ctx context.Context, id string, req EditInvoiceRequest) (Invoice, error) {
 	invoiceURL := c.invoicesURL.JoinPath(url.PathEscape(id))
-	return doJSON[Invoice](ctx, c, http.MethodPut, invoiceURL, req, "edit invoice "+id)
+	return httpclient.DoJSON[Invoice](ctx, c.httpClient, http.MethodPut, invoiceURL, req, "edit invoice "+id)
 }
 
 // DeleteInvoice soft-deletes an invoice, or removes it for good when hard is true. The invoice service answers 204 without a body.
@@ -109,6 +110,6 @@ func (c *Client) DeleteInvoice(ctx context.Context, id string, hard bool) error 
 	deleteURL := *c.invoicesURL.JoinPath(url.PathEscape(id))
 	deleteURL.RawQuery = values.Encode()
 	// struct{} is the empty type: there is no "data" to decode on a 204.
-	_, err = doJSON[struct{}](ctx, c, http.MethodDelete, &deleteURL, nil, "delete invoice "+id)
+	_, err = httpclient.DoJSON[struct{}](ctx, c.httpClient, http.MethodDelete, &deleteURL, nil, "delete invoice "+id)
 	return err
 }

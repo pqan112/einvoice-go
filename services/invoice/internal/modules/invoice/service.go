@@ -149,7 +149,7 @@ func calcAmounts(reqItems []invoiceapi.ItemRequest) ([]Item, int64, int64) {
 	items := make([]Item, 0, len(reqItems))
 	var totalAmount, vatAmount int64
 	for _, in := range reqItems {
-		// TODO(commit 22): validate that productId exists (call the product service); NestJS skips this check.
+		// TODO(commit 22a): validate that productId exists (call the product service); NestJS skips this check.
 		unitVat := unitVatOf(in.UnitPrice, in.VATRate)
 		unitGross := in.UnitPrice + unitVat
 		lineTotal := unitGross * in.Quantity

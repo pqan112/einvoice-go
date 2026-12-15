@@ -85,6 +85,17 @@ DROP TABLE products;
 SELECT * FROM products WHERE id = $1;
 ```
 
+## Commit 22: CRUD và list với sqlc
+
+- **Soft delete:** migration `00002` thêm `deleted_at timestamptz` (NULL = chưa xóa). Mọi query Get/List/Count/Update/SoftDelete lọc `deleted_at IS NULL`; hard delete không lọc nên xóa được cả dòng đã soft-delete.
+- **Partial unique index:** `UNIQUE (sku)` bị thay bằng `CREATE UNIQUE INDEX ... ON products (sku) WHERE deleted_at IS NULL`, để sku của sản phẩm đã xóa dùng lại được. Lỗi trùng vẫn là mã `23505`, repo đổi thành `apperr.ErrConflict` (409).
+- **Sort động không nối chuỗi:** `ORDER BY CASE WHEN sort_field = 'name' AND NOT sort_desc THEN name END ASC, ...`. Mỗi cột cho phép có một cặp ASC/DESC; chỉ nhánh khớp mới khác NULL. `id` là tie-breaker. Đánh đổi: `ORDER BY CASE` không dùng được index.
+- **Search:** `strpos(lower(name), lower(search)) > 0` thay cho `ILIKE '%...%'`, nên `%` và `_` không cần escape. Tên tham số là `search`, không phải `q` (sqlc đổi `q` thành `q_` vì trùng receiver).
+- **Count và page là hai query** cùng WHERE; `count(*) OVER()` mất tổng khi trang vượt quá cuối.
+- **`emit_pointers_for_null_types: true`:** cột nullable `description` thành `*string` thay vì `pgtype.Text`, map thẳng sang JSON `omitempty`. `deleted_at` vẫn là `pgtype.Timestamptz` (override `timestamptz` chỉ áp cho cột NOT NULL).
+- **`:execrows`:** query trả số dòng bị ảnh hưởng; 0 dòng nghĩa là 404.
+- **Lỗi Postgres:** `errors.As(err, &pgErr)` với `*pgconn.PgError` đọc `Code`.
+
 ## Common mistakes
 
 - Postgres 18: mount volume ở `/var/lib/postgresql`, không phải `/var/lib/postgresql/data` (đường dẫn cũ không giữ dữ liệu).

@@ -54,7 +54,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	handler, err := app.New(cfg)
+	handler, err := app.New(cfg, pool)
 	if err != nil {
 		logger.Error("app init failed", "error", err)
 		pool.Close()
