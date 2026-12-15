@@ -174,6 +174,43 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]P
 	return items, nil
 }
 
+const listProductsByIDs = `-- name: ListProductsByIDs :many
+SELECT id, name, description, sku, unit, price, vat_rate, created_at, updated_at, deleted_at FROM products WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL
+`
+
+// Missing or soft-deleted ids are simply absent from the result.
+// ids is a uuid[]: Postgres compares id with every element (= ANY), and sqlc maps the array to []uuid.UUID.
+func (q *Queries) ListProductsByIDs(ctx context.Context, ids []uuid.UUID) ([]Product, error) {
+	rows, err := q.db.Query(ctx, listProductsByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Product
+	for rows.Next() {
+		var i Product
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.Sku,
+			&i.Unit,
+			&i.Price,
+			&i.VatRate,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const softDeleteProduct = `-- name: SoftDeleteProduct :execrows
 UPDATE products SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL
 `

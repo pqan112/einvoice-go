@@ -52,3 +52,8 @@ ORDER BY
   CASE WHEN NOT sqlc.arg('sort_desc')::bool THEN id END ASC,
   CASE WHEN sqlc.arg('sort_desc')::bool THEN id END DESC
 LIMIT sqlc.arg('row_limit')::bigint OFFSET sqlc.arg('row_offset')::bigint;
+
+-- Missing or soft-deleted ids are simply absent from the result.
+-- ids is a uuid[]: Postgres compares id with every element (= ANY), and sqlc maps the array to []uuid.UUID.
+-- name: ListProductsByIDs :many
+SELECT * FROM products WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND deleted_at IS NULL;

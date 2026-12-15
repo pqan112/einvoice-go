@@ -4,12 +4,14 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (20q xong, chờ commit).
-- **Commit tiếp theo:** 22a (validate `productId`); 20p hoãn tới khi có Kafka.
+- **Commit đang làm:** chưa có (22a xong, chờ commit).
+- **Commit tiếp theo:** 22b (skill microservice best-practice); 20p hoãn tới khi có Kafka.
 
 ## Việc cần làm ở commit sau
 
-- **Commit 22a (validate productId):** khi tạo invoice phải validate `productId` tồn tại (invoice service gọi product qua `libs/productapi`). NestJS bỏ qua bước này. Cần chọn: gọi N lần hay endpoint batch; invoice lấy name/price từ product hay từ client. Điểm cần làm: `TODO(commit 22a)` trong `services/invoice/internal/modules/invoice/service.go`.
+- **Skill `microservice-best-practice` (chốt 2026-12-15):** là commit 22b trong `commit-specs.md`.
+- **Hướng dài hạn (chốt 2026-12-15):** 22a dùng sync + batch endpoint để tránh N call; sau này chuyển phần validate/đặt hàng sang saga (commit 52).
+
 - **List API (pagination, filter, search, sort) cho invoice, product, user, ...:** làm ở commit sau, không thuộc commit 20. Thiết kế chung, viết một lần ở `libs/` (ví dụ `libs/listquery`) rồi mỗi service dùng lại:
   - Phân trang: `page` + `limit` (có giới hạn tối đa); response gồm `items` và `meta {page, limit, total, totalPages}`.
   - Sắp xếp: `sortBy` (chỉ nhận field trong whitelist của từng resource) + `sortOrder` (`asc` | `desc`); field lạ trả 400.
@@ -35,6 +37,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Nhật ký
 
+- 2026-12-15 — **Commit 22a:** invoice kiểm `productId` khi tạo/sửa qua product `POST /products/lookup` (batch, sqlc `= ANY($1::uuid[])`, `productapi.GetProducts`), dedupe + một cuộc gọi; name/price vẫn từ client; không tìm thấy → 400 `items[i].productId`, product sập → 500 (`shortcut:`). Bạn chọn batch thay N call, sau này sang saga. Reviewer PASS sau 1 vòng sửa (không `%w` lỗi upstream). `make check` xanh, chưa chạy live. Lesson 22a.
 - 2026-12-15 — **Commit 20q:** bff chuyển 10 route sang huma v2.41.0 (`humagin`), OpenAPI sinh từ struct, xóa `openapi.yaml` và `invoice.openapi.yaml` (không còn yaml tay, không còn dropdown). `libs/filters/huma.go` ghi đè lỗi huma về envelope; `errors[]` = `{field, rule, message}` (rule ngắn, bỏ tiền tố `body.`/`query.`/`path.`, message mặc định theo rule; huma không có message tùy chỉnh theo field). Health không còn trong spec. Reviewer PASS sau 1 vòng sửa. `make check` xanh, coder chạy live bff trên 18080. Lesson 20q.
 - 2026-12-15 — **Commit 22:** product CRUD + list phân trang (`services/product/internal/modules/product`, sqlc: sort bằng `CASE`, search `strpos`), xóa mềm `deleted_at` + `?hard=true` (migration 00002, unique index một phần trên `sku`), `libs/productapi`, bff `/api/products`, `DoJSON` chuyển sang `libs/httpclient`. `productId` của invoice hoãn sang 22a; OpenAPI vẫn yaml tay, huma (20q) ngay sau. Reviewer PASS sau 1 vòng sửa. `make check` xanh, chưa chạy live. Lesson 22.
 - 2026-12-15 — **Commit 21a:** `internal/app/modules/` → `internal/modules/` ở bff và invoice, `internal/app/app.go` giữ lại (wiring); đảo lựa chọn của 12a. Cập nhật `coding.md`, docs go/04-06, comment `infra.go`. `make check` xanh, chưa chạy live, light path (không planner/reviewer). Lesson 21a.
@@ -68,6 +71,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-12 — **Commit 15:** `libs/httpclient` (`Config` + `New`, timeout/dial/pool qua env), bff tạo client một lần, typed client và reverse proxy dùng chung Transport. Docs go/05 + lesson 15.
 
 ## Review list
+
+- Commit 22a: chưa chạy live (các bước curl ở mục Quan sát của lesson 22a). Chưa kiểm: query `= ANY($1::uuid[])` trên Postgres thật, id chữ hoa, route `/products/lookup` không đụng `/products/:id`, `//nolint:errorlint` ở `checkProducts`.
 
 - Commit 20q: chưa mở Swagger UI trên trình duyệt ("Try it out" với `servers: /api`). Chưa kiểm: POST bỏ `description` sản phẩm (pointer + `required:"false"`), lớp nào trả 413 (huma hay `BodyLimit`). Bảng map message huma ở `libs/filters/huma.go` phải kiểm lại khi nâng huma. `.claude/agent-memory/planner/*` bị sửa (planner tự ghi nhớ), commit riêng hoặc cùng.
 

@@ -18,6 +18,7 @@ type productRepo interface {
 	SoftDelete(ctx context.Context, id string) error
 	HardDelete(ctx context.Context, id string) error
 	List(ctx context.Context, search string, sort listquery.Sort, skip, limit int64) ([]db.Product, int64, error)
+	FindByIDs(ctx context.Context, ids []string) ([]db.Product, error)
 }
 
 type service struct {
@@ -97,4 +98,14 @@ func (s *service) List(ctx context.Context, q listquery.Params) (listquery.Page[
 		return listquery.Page[db.Product]{}, fmt.Errorf("list products: %w", err)
 	}
 	return listquery.NewPage(items, q, total), nil
+}
+
+// Lookup returns the products that exist among ids; the order is not guaranteed.
+func (s *service) Lookup(ctx context.Context, ids []string) ([]db.Product, error) {
+	slog.DebugContext(ctx, "product.service lookup")
+	products, err := s.repo.FindByIDs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("lookup products: %w", err)
+	}
+	return products, nil
 }

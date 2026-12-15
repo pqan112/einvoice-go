@@ -96,6 +96,18 @@ SELECT * FROM products WHERE id = $1;
 - **`:execrows`:** query trả số dòng bị ảnh hưởng; 0 dòng nghĩa là 404.
 - **Lỗi Postgres:** `errors.As(err, &pgErr)` với `*pgconn.PgError` đọc `Code`.
 
+## Commit 22a: `= ANY($1::uuid[])`
+
+Query `ListProductsByIDs` lấy nhiều dòng theo danh sách id:
+
+```sql
+SELECT * FROM products WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND deleted_at IS NULL;
+```
+
+- **Tham số mảng**: `$1::uuid[]` là một mảng Postgres; `id = ANY(mảng)` đúng nếu `id` bằng một phần tử bất kỳ. sqlc sinh `ListProductsByIDs(ctx, ids []uuid.UUID)`: override `db_type: uuid` áp cho cả phần tử mảng, và pgx mã hoá mảng đó (đã đọc source pgx v5.13.0; chưa chạy live).
+- **Vì sao không `IN (...)`**: `IN` cần số tham số cố định lúc sinh code, mà số id thay đổi theo request. Một tham số mảng với `ANY` giải quyết việc đó.
+- Id thiếu hoặc đã soft-delete (`deleted_at IS NOT NULL`) đơn giản không có trong kết quả; thứ tự không được đảm bảo (không có `ORDER BY`).
+
 ## Common mistakes
 
 - Postgres 18: mount volume ở `/var/lib/postgresql`, không phải `/var/lib/postgresql/data` (đường dẫn cũ không giữ dữ liệu).

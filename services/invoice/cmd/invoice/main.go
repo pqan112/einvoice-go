@@ -11,7 +11,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pqan/einvoice/libs/httpclient"
 	"github.com/pqan/einvoice/libs/mongodb"
+	"github.com/pqan/einvoice/libs/productapi"
 	"github.com/pqan/einvoice/services/invoice/internal/app"
 	"github.com/pqan/einvoice/services/invoice/internal/config"
 	"github.com/pqan/einvoice/services/invoice/internal/infra"
@@ -48,7 +50,9 @@ func main() {
 
 	db := mongoClient.Database(cfg.Mongo.Database)
 	// &infra.Infra{...} makes one shared value and takes its address; everything below gets the same pointer.
-	deps := &infra.Infra{DB: db}
+	httpClient := httpclient.New(cfg.HTTPClient)
+	productClient := productapi.New(cfg.ProductURL, httpClient)
+	deps := &infra.Infra{DB: db, Products: productClient}
 	handler, err := app.New(ctx, cfg, deps)
 	if err != nil {
 		logger.Error("app init failed", "error", err)

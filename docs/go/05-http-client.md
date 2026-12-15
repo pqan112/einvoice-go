@@ -228,3 +228,36 @@ Có hai client typed (`invoiceapi`, `productapi`) nên pipeline dùng chung chuy
 ### Vì sao ban đầu ở `libs/invoiceapi` (lịch sử, commit 20n)
 
 `libs/httpclient` chỉ dựng `*http.Client` (timeout, RoundTripper log và `X-Process-Id`). Mới có một client typed (bff gọi invoice), tách `DoJSON` generic sang `httpclient` bây giờ là code "để dành". Làm khi có `productapi` (commit 22).
+
+## Commit 22a: invoice gọi product (batch lookup)
+
+Tạo và sửa invoice kiểm tra mỗi `productId` có tồn tại (chưa bị soft-delete) bằng một cuộc gọi `productapi.GetProducts` tới `POST /products/lookup`. Bản NestJS không có bước này.
+
+### Thuật ngữ
+
+- **Batch endpoint**: một route nhận nhiều id trong một request và trả các bản ghi tìm thấy, thay vì gọi từng id.
+- **N+1 call**: 1 request gốc kéo theo N cuộc gọi mạng nhỏ (mỗi item một lần `GET /products/{id}`). Chậm và dễ lỗi một phần; batch gom về 1 cuộc gọi.
+- **Dedupe**: bỏ id trùng trước khi gọi, để giới hạn `max=100` luôn đúng và việc so sánh đơn giản.
+- **Set difference (hiệu hai tập)**: invoice lấy tập id đã gửi trừ tập id product trả về; phần còn lại là id không tồn tại.
+
+### Quyết định
+
+- **`POST /products/lookup` với body `{"ids": [...]}`, không dùng `GET ?ids=`.** Body JSON dùng lại `binding:"required,min=1,max=100,dive,uuid"`, nên uuid sai là 400 với `errors[].field = ids[3]` qua `filters.Bind`. `GET /products?ids=` dùng chung route list (đã bind vào `listquery.Params` có `limit` mặc định sẽ cắt kết quả), còn `GET /products/batch?ids=` cần bind slice từ query string, thêm việc mà không có lợi. Đánh đổi: POST không cache được và trông như không idempotent; đây là route nội bộ nên chấp nhận.
+- **Chỉ trả sản phẩm tìm thấy**, id thiếu hoặc đã soft-delete chỉ vắng mặt (không 404). Invoice tự tính hiệu tập.
+- **Không `%w` lỗi upstream từ `GetProducts` (dùng `%v`).** `httpclient.mapError` đổi 404 của upstream thành `apperr.ErrNotFound` (409 thành `ErrConflict`), và `filters` kiểm tra NotFound trước nên invoice sẽ trả 404/409 cho lỗi phía product (ví dụ sai `PRODUCT_URL`). Lỗi upstream, kể cả 400, thành 500 (invoice chỉ gửi uuid đã validate). Với id không tồn tại, invoice tự dựng lỗi `ErrInvalid` có chỉ số item: `items[0].productId <id>: product not found: invalid input`.
+- **Product sập, 5xx hoặc timeout cho 500** (hành vi mặc định của `DoJSON`, `filters` log một lần). Có `shortcut:` trong `checkProducts`: thêm `ErrUnavailable` để trả 503 khi có caller retry.
+- `name`, `unitPrice`, `vatRate` vẫn lấy từ client (chỉ kiểm tra tồn tại, như ý định NestJS).
+- So sánh uuid theo chữ thường: product trả `uuid.UUID.String()` (chữ thường) còn binding `uuid` của invoice nhận cả chữ hoa.
+- Cuộc gọi đồng bộ trong request; các commit saga sau sẽ chuyển luồng này.
+- bff không có route lookup: đây là hợp đồng service-to-service.
+
+### Q: Dedupe và N+1 call là gì, microservice thường làm cách nào? (câu hỏi của bạn trong buổi học)
+
+- Dedupe: `items = [A, A, B]` chỉ gọi product cho `A`, `B`. N+1: 1 request kéo N cuộc gọi mạng (xem Thuật ngữ ở trên).
+- Cách kiểm tra khóa ngoại giữa service, theo kiến thức chung (chưa tra lại nguồn; skill best-practice sẽ tra sau commit này):
+  1. Sync call lúc ghi: đơn giản, nhưng invoice phụ thuộc product đang sống và thêm latency.
+  2. Sync + batch endpoint: một cuộc gọi cho cả danh sách. **Chọn ở 22a.**
+  3. Event + bản sao cục bộ (product phát event, invoice giữ read model): chịu được product chết, nhưng cần Kafka và dữ liệu trễ (eventual consistency).
+  4. Không validate, lưu snapshot rồi bù lỗi sau (saga/compensation).
+- Invoice vốn đã lưu snapshot `name`/`unitPrice`/`vatRate` từng item, đúng với chứng từ tài chính (đổi giá product không đổi invoice cũ). Check tồn tại chỉ chặn id sai.
+- Hướng sau: chuyển luồng này sang saga (commit 52).

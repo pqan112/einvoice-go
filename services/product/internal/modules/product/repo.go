@@ -169,3 +169,22 @@ func (r *repo) List(ctx context.Context, search string, sort listquery.Sort, ski
 	}
 	return products, total, nil
 }
+
+// FindByIDs returns the products that exist and are not soft-deleted; other ids are absent from the result.
+func (r *repo) FindByIDs(ctx context.Context, ids []string) ([]db.Product, error) {
+	slog.DebugContext(ctx, "product.repo find by ids")
+	productIDs := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		productID, err := parseID(id)
+		if err != nil {
+			return nil, err
+		}
+		productIDs = append(productIDs, productID)
+	}
+
+	products, err := r.queries.ListProductsByIDs(ctx, productIDs)
+	if err != nil {
+		return nil, fmt.Errorf("list products by ids: %w", err)
+	}
+	return products, nil
+}

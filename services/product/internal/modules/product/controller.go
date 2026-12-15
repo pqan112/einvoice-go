@@ -20,6 +20,7 @@ type productService interface {
 	Update(ctx context.Context, id string, req productapi.UpdateProductRequest) (db.Product, error)
 	Delete(ctx context.Context, id string, hard bool) error
 	List(ctx context.Context, q listquery.Params) (listquery.Page[db.Product], error)
+	Lookup(ctx context.Context, ids []string) ([]db.Product, error)
 }
 
 // Controller is the HTTP layer of the product module.
@@ -113,5 +114,20 @@ func (ctl *Controller) list(c *gin.Context) error {
 	// Same page and meta, but the items go from stored rows to the JSON contract.
 	response := listquery.Page[productapi.Product]{Items: toListResponse(page.Items), Meta: page.Meta}
 	dto.WriteJSON(c, http.StatusOK, response)
+	return nil
+}
+
+// lookup answers with the products that exist; ids that are missing or soft-deleted are simply not in data.
+func (ctl *Controller) lookup(c *gin.Context) error {
+	req, err := filters.Bind[productapi.LookupRequest](c.ShouldBindJSON)
+	if err != nil {
+		return err
+	}
+
+	products, err := ctl.service.Lookup(c.Request.Context(), req.IDs)
+	if err != nil {
+		return err
+	}
+	dto.WriteJSON(c, http.StatusOK, toListResponse(products))
 	return nil
 }

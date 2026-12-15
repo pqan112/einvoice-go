@@ -30,6 +30,11 @@ type DeleteQuery struct {
 	Hard bool `form:"hard" url:"hard,omitempty" query:"hard"`
 }
 
+// LookupRequest is the body of POST /products/lookup: up to 100 ids (the same cap as invoice items), answered with the products that exist.
+type LookupRequest struct {
+	IDs []string `json:"ids" binding:"required,min=1,max=100,dive,uuid" minItems:"1" maxItems:"100"`
+}
+
 // IDParam is the path parameter :id of /products/{id}. A Postgres id is a uuid.
 type IDParam struct {
 	ID string `uri:"id" binding:"required,uuid" path:"id" format:"uuid"`

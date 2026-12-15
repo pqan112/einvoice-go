@@ -17,6 +17,6 @@ func New(ctx context.Context, deps *infra.Infra) (*Controller, error) {
 		return nil, fmt.Errorf("ensure invoice indexes: %w", err)
 	}
 
-	svc := newService(invoiceRepo)
+	svc := newService(invoiceRepo, deps.Products)
 	return newController(svc), nil
 }

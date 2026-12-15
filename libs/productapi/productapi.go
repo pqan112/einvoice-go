@@ -27,6 +27,9 @@ type Product struct {
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
+// lookupSegment is the path segment of the batch route: POST /products/lookup.
+const lookupSegment = "lookup"
+
 // Client calls the product service over HTTP.
 type Client struct {
 	productsURL *url.URL
@@ -45,6 +48,13 @@ func (c *Client) GetProduct(ctx context.Context, id string) (Product, error) {
 	// PathEscape keeps an id such as "a/b" inside one path segment.
 	productURL := c.productsURL.JoinPath(url.PathEscape(id))
 	return httpclient.DoJSON[Product](ctx, c.httpClient, http.MethodGet, productURL, nil, "get product "+id)
+}
+
+// GetProducts fetches many products in one call. Missing and soft-deleted ids are absent from the result, never an error.
+func (c *Client) GetProducts(ctx context.Context, ids []string) ([]Product, error) {
+	lookupURL := c.productsURL.JoinPath(lookupSegment)
+	req := LookupRequest{IDs: ids}
+	return httpclient.DoJSON[[]Product](ctx, c.httpClient, http.MethodPost, lookupURL, req, "lookup products")
 }
 
 // ListProducts fetches one page of products. The query is sent as typed values, never as a raw query string.
