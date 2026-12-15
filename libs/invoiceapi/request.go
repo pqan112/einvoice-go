@@ -9,8 +9,8 @@ type CreateInvoiceRequest struct {
 	Items  []ItemRequest `json:"items" binding:"required,min=1,max=100,dive" minItems:"1" maxItems:"100"`
 }
 
-// EditInvoiceRequest is the body of PUT /invoices/{id}. Same shape as create: the client sends the whole invoice.
-type EditInvoiceRequest struct {
+// UpdateInvoiceRequest is the body of PUT /invoices/{id}. Same shape as create: the client sends the whole invoice.
+type UpdateInvoiceRequest struct {
 	Client ClientRequest `json:"client" binding:"required"`
 	Items  []ItemRequest `json:"items" binding:"required,min=1,max=100,dive" minItems:"1" maxItems:"100"`
 }

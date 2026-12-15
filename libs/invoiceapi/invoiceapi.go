@@ -79,11 +79,11 @@ func (c *Client) GetInvoice(ctx context.Context, id string) (Invoice, error) {
 
 // ListInvoices fetches one page of invoices. c is a pointer because one Client is shared and only read. The query is sent as typed values, never as a raw query string.
 func (c *Client) ListInvoices(ctx context.Context, q ListQuery) (listquery.Page[Invoice], error) {
-	// Copy the URL value: setting RawQuery on the copy leaves c.invoicesURL untouched.
 	values, err := query.Values(q)
 	if err != nil {
 		return listquery.Page[Invoice]{}, fmt.Errorf("list invoices: encode query: %w", err)
 	}
+	// Copy the URL value: setting RawQuery on the copy leaves c.invoicesURL untouched.
 	listURL := *c.invoicesURL
 	listURL.RawQuery = values.Encode()
 	return httpclient.DoJSON[listquery.Page[Invoice]](ctx, c.httpClient, http.MethodGet, &listURL, nil, "list invoices")
@@ -94,11 +94,10 @@ func (c *Client) CreateInvoice(ctx context.Context, req CreateInvoiceRequest) (I
 	return httpclient.DoJSON[Invoice](ctx, c.httpClient, http.MethodPost, c.invoicesURL, req, "create invoice")
 }
 
-// EditInvoice replaces the client and items of a created invoice and returns the updated invoice.
-// req is sent as the JSON body.
-func (c *Client) EditInvoice(ctx context.Context, id string, req EditInvoiceRequest) (Invoice, error) {
+// UpdateInvoice replaces the client and items of a created invoice and returns the updated invoice. req is sent as the JSON body.
+func (c *Client) UpdateInvoice(ctx context.Context, id string, req UpdateInvoiceRequest) (Invoice, error) {
 	invoiceURL := c.invoicesURL.JoinPath(url.PathEscape(id))
-	return httpclient.DoJSON[Invoice](ctx, c.httpClient, http.MethodPut, invoiceURL, req, "edit invoice "+id)
+	return httpclient.DoJSON[Invoice](ctx, c.httpClient, http.MethodPut, invoiceURL, req, "update invoice "+id)
 }
 
 // DeleteInvoice soft-deletes an invoice, or removes it for good when hard is true. The invoice service answers 204 without a body.

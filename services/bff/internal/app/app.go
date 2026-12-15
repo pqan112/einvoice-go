@@ -1,4 +1,4 @@
-// Package app wires the bff service: modules first, then the shared middleware (like NestJS app.module.ts).
+// Package app wires the bff service: shared middleware, health, docs, the huma routes and the invoice proxy (like NestJS app.module.ts).
 package app
 
 import (
@@ -24,9 +24,6 @@ import (
 // APIPrefix is the public prefix; bff strips it before forwarding.
 const APIPrefix = "/api"
 
-// maxBodyBytes caps a request body (1 MiB); a bigger one gets 413.
-const maxBodyBytes = 1 << 20
-
 // New returns the handler of the whole service.
 func New(cfg config.Config) (http.Handler, error) {
 	client := httpclient.New(cfg.HTTPClient)
@@ -40,7 +37,7 @@ func New(cfg config.Config) (http.Handler, error) {
 		middlewares.ProcessID(),
 		middlewares.RequestLog(),
 		filters.Recover(),
-		middlewares.BodyLimit(maxBodyBytes),
+		middlewares.BodyLimit(middlewares.MaxBodyBytes),
 	)
 	health.Register(engine)
 
@@ -71,7 +68,7 @@ func New(cfg config.Config) (http.Handler, error) {
 	// A wildcard route "/invoices/*path" next to "/invoices/:id" makes Gin panic, so deeper paths come through NoRoute.
 	// NoRoute takes a function that Gin calls for every request that matched no route.
 	engine.NoRoute(func(c *gin.Context) {
-		if !strings.HasPrefix(c.Request.URL.Path, APIPrefix+"/invoices/") {
+		if !strings.HasPrefix(c.Request.URL.Path, APIPrefix+invoicemodule.InvoicesPath+"/") {
 			filters.NoRoute(c)
 			return
 		}

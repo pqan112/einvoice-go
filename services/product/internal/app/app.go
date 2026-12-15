@@ -15,9 +15,6 @@ import (
 	productmodule "github.com/pqan/einvoice/services/product/internal/modules/product"
 )
 
-// maxBodyBytes caps a request body (1 MiB); a bigger one gets 413.
-const maxBodyBytes = 1 << 20
-
 // New returns the handler of the whole service.
 func New(cfg config.Config, pool *pgxpool.Pool) (http.Handler, error) {
 	gin.SetMode(cfg.GinMode())
@@ -28,7 +25,7 @@ func New(cfg config.Config, pool *pgxpool.Pool) (http.Handler, error) {
 		middlewares.RequestLog(),
 		filters.Recover(),
 		filters.Errors(),
-		middlewares.BodyLimit(maxBodyBytes),
+		middlewares.BodyLimit(middlewares.MaxBodyBytes),
 	)
 	engine.NoRoute(filters.NoRoute)
 	if err := filters.RegisterValidators(); err != nil {
@@ -36,7 +33,8 @@ func New(cfg config.Config, pool *pgxpool.Pool) (http.Handler, error) {
 	}
 	health.Register(engine)
 
-	productmodule.Register(engine, productmodule.New(pool))
+	productController := productmodule.New(pool)
+	productmodule.Register(engine, productController)
 
 	return engine, nil
 }

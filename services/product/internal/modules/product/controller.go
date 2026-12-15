@@ -43,8 +43,7 @@ func (ctl *Controller) create(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	resp := toResponse(product)
-	dto.WriteJSON(c, http.StatusCreated, resp)
+	dto.WriteJSON(c, http.StatusCreated, toResponse(product))
 	return nil
 }
 
@@ -58,8 +57,7 @@ func (ctl *Controller) get(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	resp := toResponse(product)
-	dto.WriteJSON(c, http.StatusOK, resp)
+	dto.WriteJSON(c, http.StatusOK, toResponse(product))
 	return nil
 }
 
@@ -77,8 +75,7 @@ func (ctl *Controller) update(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	resp := toResponse(product)
-	dto.WriteJSON(c, http.StatusOK, resp)
+	dto.WriteJSON(c, http.StatusOK, toResponse(product))
 	return nil
 }
 

@@ -1,4 +1,4 @@
-// Package app wires the invoice service: modules first, then the shared middleware (like NestJS app.module.ts).
+// Package app wires the invoice service: shared middleware, health and the invoice module (like NestJS app.module.ts).
 package app
 
 import (
@@ -16,9 +16,6 @@ import (
 	invoicemodule "github.com/pqan/einvoice/services/invoice/internal/modules/invoice"
 )
 
-// maxBodyBytes caps a request body (1 MiB); a bigger one gets 413.
-const maxBodyBytes = 1 << 20
-
 // New returns the handler of the whole service. deps is shared with every module (pointer, not a copy).
 func New(ctx context.Context, cfg config.Config, deps *infra.Infra) (http.Handler, error) {
 	gin.SetMode(cfg.GinMode())
@@ -30,7 +27,7 @@ func New(ctx context.Context, cfg config.Config, deps *infra.Infra) (http.Handle
 		middlewares.RequestLog(),
 		filters.Recover(),
 		filters.Errors(),
-		middlewares.BodyLimit(maxBodyBytes),
+		middlewares.BodyLimit(middlewares.MaxBodyBytes),
 	)
 	engine.NoRoute(filters.NoRoute)
 	if err := filters.RegisterValidators(); err != nil {
@@ -38,11 +35,11 @@ func New(ctx context.Context, cfg config.Config, deps *infra.Infra) (http.Handle
 	}
 	health.Register(engine)
 
-	invoiceHandler, err := invoicemodule.New(ctx, deps)
+	invoiceController, err := invoicemodule.New(ctx, deps)
 	if err != nil {
 		return nil, fmt.Errorf("init invoice module: %w", err)
 	}
-	invoicemodule.Register(engine, invoiceHandler)
+	invoicemodule.Register(engine, invoiceController)
 
 	return engine, nil
 }

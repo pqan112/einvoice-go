@@ -16,7 +16,7 @@ import (
 type invoiceService interface {
 	Create(ctx context.Context, req invoiceapi.CreateInvoiceRequest) (Invoice, error)
 	Get(ctx context.Context, id string) (Invoice, error)
-	Edit(ctx context.Context, id string, req invoiceapi.EditInvoiceRequest) (Invoice, error)
+	Update(ctx context.Context, id string, req invoiceapi.UpdateInvoiceRequest) (Invoice, error)
 	Delete(ctx context.Context, id string, hard bool) error
 	List(ctx context.Context, q invoiceapi.ListQuery) (listquery.Page[Invoice], error)
 }
@@ -59,17 +59,17 @@ func (ctl *Controller) get(c *gin.Context) error {
 	return nil
 }
 
-func (ctl *Controller) edit(c *gin.Context) error {
+func (ctl *Controller) update(c *gin.Context) error {
 	p, err := filters.Bind[invoiceapi.IDParam](c.ShouldBindUri)
 	if err != nil {
 		return err
 	}
-	req, err := filters.Bind[invoiceapi.EditInvoiceRequest](c.ShouldBindJSON)
+	req, err := filters.Bind[invoiceapi.UpdateInvoiceRequest](c.ShouldBindJSON)
 	if err != nil {
 		return err
 	}
 
-	inv, err := ctl.service.Edit(c.Request.Context(), p.ID, req)
+	inv, err := ctl.service.Update(c.Request.Context(), p.ID, req)
 	if err != nil {
 		return err
 	}

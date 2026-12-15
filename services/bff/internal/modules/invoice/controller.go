@@ -12,9 +12,9 @@ import (
 // Input structs for huma: huma fills a struct from the request and validates it with the huma tags.
 // A field named Body is the JSON body; embedded structs add their path/query fields (their fields are promoted).
 type (
-	editInput struct {
+	updateInput struct {
 		invoiceapi.IDParam
-		Body invoiceapi.EditInvoiceRequest
+		Body invoiceapi.UpdateInvoiceRequest
 	}
 	createInput struct {
 		Body invoiceapi.CreateInvoiceRequest
@@ -66,11 +66,11 @@ func createInvoice(client *invoiceapi.Client) func(context.Context, *createInput
 	}
 }
 
-// editInvoice answers PUT /api/invoices/{id}.
+// updateInvoice answers PUT /api/invoices/{id}.
 // invoice owns the rules (only a created invoice can change) and bff repeats its 404/409 message.
-func editInvoice(client *invoiceapi.Client) func(context.Context, *editInput) (*dto.Output[invoiceapi.Invoice], error) {
-	return func(ctx context.Context, in *editInput) (*dto.Output[invoiceapi.Invoice], error) {
-		inv, err := client.EditInvoice(ctx, in.ID, in.Body)
+func updateInvoice(client *invoiceapi.Client) func(context.Context, *updateInput) (*dto.Output[invoiceapi.Invoice], error) {
+	return func(ctx context.Context, in *updateInput) (*dto.Output[invoiceapi.Invoice], error) {
+		inv, err := client.UpdateInvoice(ctx, in.ID, in.Body)
 		if err != nil {
 			return nil, err
 		}

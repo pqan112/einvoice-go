@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (22b xong, chờ commit).
-- **Commit tiếp theo:** 23 (refactor consistency); 20p hoãn tới khi có Kafka.
+- **Commit đang làm:** chưa có (23 xong, chờ commit).
+- **Commit tiếp theo:** 24 (map lỗi downstream sang problem+json); 20p hoãn tới khi có Kafka.
 
 ## Việc cần làm ở commit sau
 
@@ -36,6 +36,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Nhật ký
 
+- 2026-12-15 — **Commit 23:** dọn nhất quán: invoice `Edit` → `Update` ở mọi nơi (kể cả operationId/schema Swagger bff), gom const `middlewares.MaxBodyBytes`, `openapi.DocsPath`, `invoicemodule.InvoicesPath`, `defaultSortKey`, đưa invoice giống product, sửa comment sai. Bỏ qua: server/shutdown lặp ở 3 `main.go`, đổi thứ tự method. Reviewer PASS ngay vòng đầu. `make check` xanh, chưa chạy live. Lesson 23.
 - 2026-12-15 — **Commit 22b:** skill `microservice-best-practice` (whitelist nguồn, gọi `go-researcher`, format Pattern/Rule/Source/Here/Trade-off, không nguồn thì "no source"); thêm một dòng vào `go-researcher.md` và `planner.md`. Light path, chỉ tooling. `make check` xanh, chưa thử skill thật. Lesson 22b.
 - 2026-12-15 — **Commit 22a:** invoice kiểm `productId` khi tạo/sửa qua product `POST /products/lookup` (batch, sqlc `= ANY($1::uuid[])`, `productapi.GetProducts`), dedupe + một cuộc gọi; name/price vẫn từ client; không tìm thấy → 400 `items[i].productId`, product sập → 500 (`shortcut:`). Bạn chọn batch thay N call, sau này sang saga. Reviewer PASS sau 1 vòng sửa (không `%w` lỗi upstream). `make check` xanh, chưa chạy live. Lesson 22a.
 - 2026-12-15 — **Commit 20q:** bff chuyển 10 route sang huma v2.41.0 (`humagin`), OpenAPI sinh từ struct, xóa `openapi.yaml` và `invoice.openapi.yaml` (không còn yaml tay, không còn dropdown). `libs/filters/huma.go` ghi đè lỗi huma về envelope; `errors[]` = `{field, rule, message}` (rule ngắn, bỏ tiền tố `body.`/`query.`/`path.`, message mặc định theo rule; huma không có message tùy chỉnh theo field). Health không còn trong spec. Reviewer PASS sau 1 vòng sửa. `make check` xanh, coder chạy live bff trên 18080. Lesson 20q.
@@ -72,6 +73,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Review list
 
+- Commit 23: chưa chạy live. Kiểm `PUT /api/invoices/{id}` 200, `/api/openapi.yaml` có `updateInvoice` + `UpdateInvoiceRequest`, `/api/docs` ra Swagger UI, lỗi PUT có prefix `update invoice:` (chưa rõ có lộ ra message 4xx không).
+
 - Commit 22b: chưa thử skill thật. Lần đầu `planner` gặp câu hỏi kiến trúc (commit 52 saga), kiểm nó gọi skill, `go-researcher` (haiku) đọc được các trang whitelist và trả đủ URL.
 
 - Commit 22a: chưa chạy live (các bước curl ở mục Quan sát của lesson 22a). Chưa kiểm: query `= ANY($1::uuid[])` trên Postgres thật, id chữ hoa, route `/products/lookup` không đụng `/products/:id`, `//nolint:errorlint` ở `checkProducts`.
@@ -83,7 +86,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - Commit 21: chưa chạy live. Chạy `make up`, `make run-product` (log migration version 1), `make psql` rồi `\dt` thấy `products` + `goose_db_version`; chạy lần hai không áp dụng lại; tắt Postgres rồi chạy product phải thoát lỗi; `make sqlc` hai lần không diff. Chưa kiểm: bind mount hay named volume cho `postgres_data` (đang dùng named volume).
 
 - Commit 20o: chưa chạy live (`make run-all`): POST `{}` → 400 có `errors`; `GET /api/invoices/abc` → 400; id lạ → 404; DELETE → 204 không body; body > 1 MiB → 413.
-- Commit 20n: chưa chạy live (`make run-all`): GET 200, GET id lạ 404, POST 201, PUT trên SENT 409, DELETE 204, log outbound còn `process_id`. `send` nhận `ctx` nhưng không dùng trong thân (req đã mang ctx).
+- Commit 20n: chưa chạy live (`make run-all`): GET 200, GET id lạ 404, POST 201, PUT trên SENT 409, DELETE 204, log outbound còn `process_id`.
 
 - Commit 20m: chưa chạy live: `GET /api/invoices/abc` → 400 field `id`; `?createdTo=` rỗng không gửi `0001-01-01`; DELETE không gửi `hard`; id viết hoa nay 400.
 

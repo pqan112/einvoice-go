@@ -9,7 +9,7 @@ import (
 	"github.com/pqan/einvoice/libs/mongodb"
 )
 
-// Config is the typed view of the environment: the shared Base plus the invoice port.
+// Config is the typed view of the environment: the shared Base, the port, Mongo, the outbound HTTP client and the product URL.
 type Config struct {
 	// Embedded without a field name: Base fields and methods (GinMode, SlogLevel) are promoted to Config.
 	sharedconfig.Base

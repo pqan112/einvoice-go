@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pqan/einvoice/libs/openapi"
 	"github.com/pqan/einvoice/services/bff/internal/app"
 	"github.com/pqan/einvoice/services/bff/internal/config"
 )
@@ -35,7 +36,7 @@ func main() {
 
 	handler, err := app.New(cfg)
 	if err != nil {
-		logger.Error("init app", "error", err)
+		logger.Error("app init failed", "error", err)
 		os.Exit(1)
 	}
 
@@ -57,7 +58,7 @@ func main() {
 			"invoice_url", cfg.InvoiceURL.String(),
 		)
 		if cfg.DocsEnabled {
-			docsURL := "http://localhost" + addr + app.APIPrefix + "/docs"
+			docsURL := "http://localhost" + addr + app.APIPrefix + openapi.DocsPath
 			logger.Info("api docs available", "url", docsURL)
 		}
 		errCh <- srv.ListenAndServe()

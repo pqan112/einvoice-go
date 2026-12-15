@@ -97,10 +97,10 @@ func (s *service) Create(ctx context.Context, req invoiceapi.CreateInvoiceReques
 	return inv, nil
 }
 
-// Edit replaces the client and items of a created invoice; amounts are recomputed on the server.
+// Update replaces the client and items of a created invoice; amounts are recomputed on the server.
 // The repo refuses (404 / 409) when the invoice is missing, soft-deleted or no longer "created".
-func (s *service) Edit(ctx context.Context, id string, req invoiceapi.EditInvoiceRequest) (Invoice, error) {
-	slog.DebugContext(ctx, "invoice.service edit")
+func (s *service) Update(ctx context.Context, id string, req invoiceapi.UpdateInvoiceRequest) (Invoice, error) {
+	slog.DebugContext(ctx, "invoice.service update")
 	if err := s.checkProducts(ctx, req.Items); err != nil {
 		return Invoice{}, err
 	}
@@ -111,7 +111,7 @@ func (s *service) Edit(ctx context.Context, id string, req invoiceapi.EditInvoic
 	changes := Invoice{Client: client, Items: items, TotalAmount: totalAmount, VATAmount: vatAmount}
 	inv, err := s.repo.Update(ctx, id, changes)
 	if err != nil {
-		return Invoice{}, fmt.Errorf("edit invoice: %w", err)
+		return Invoice{}, fmt.Errorf("update invoice: %w", err)
 	}
 	return inv, nil
 }
@@ -141,11 +141,14 @@ func (s *service) Get(ctx context.Context, id string) (Invoice, error) {
 	return inv, nil
 }
 
+// defaultSortKey is the sortBy used when the client sends none.
+const defaultSortKey = "createdAt"
+
 // invoiceSortFields maps the sortBy values clients may send to the Mongo field names.
 var invoiceSortFields = map[string]string{
-	"createdAt":   "createdAt",
-	"updatedAt":   "updatedAt",
-	"totalAmount": "totalAmount",
+	defaultSortKey: "createdAt",
+	"updatedAt":    "updatedAt",
+	"totalAmount":  "totalAmount",
 }
 
 // List returns one page of invoices after checking the sort key and the date range.
@@ -158,7 +161,7 @@ func (s *service) List(ctx context.Context, q invoiceapi.ListQuery) (listquery.P
 		return listquery.Page[Invoice]{}, err
 	}
 
-	sort, err := q.ResolveSort(invoiceSortFields, "createdAt")
+	sort, err := q.ResolveSort(invoiceSortFields, defaultSortKey)
 	if err != nil {
 		return listquery.Page[Invoice]{}, fmt.Errorf("list invoices: %w", err)
 	}

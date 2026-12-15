@@ -8,10 +8,12 @@ import (
 	"github.com/pqan/einvoice/libs/invoiceapi"
 )
 
+// InvoicesPath is the collection path under the API prefix; bff app.go also uses it to route deeper paths to the proxy.
+const InvoicesPath = "/invoices"
+
 const (
-	invoicesPath = "/invoices"
-	invoicePath  = "/invoices/{id}"
-	tagInvoices  = "invoices"
+	invoicePath = InvoicesPath + "/{id}"
+	tagInvoices = "invoices"
 )
 
 // Register adds every typed-client route as a huma operation; the OpenAPI spec is built from these and the input/output structs.
@@ -22,7 +24,7 @@ func Register(api huma.API, client *invoiceapi.Client) {
 	huma.Register(api, huma.Operation{
 		OperationID:   "createInvoice",
 		Method:        http.MethodPost,
-		Path:          invoicesPath,
+		Path:          InvoicesPath,
 		Summary:       "Create an invoice (status created, amounts computed by the server).",
 		Tags:          tags,
 		DefaultStatus: http.StatusCreated,
@@ -31,7 +33,7 @@ func Register(api huma.API, client *invoiceapi.Client) {
 	huma.Register(api, huma.Operation{
 		OperationID: "listInvoices",
 		Method:      http.MethodGet,
-		Path:        invoicesPath,
+		Path:        InvoicesPath,
 		Summary:     "List invoices with pagination, filters, search and sort.",
 		Tags:        tags,
 	}, listInvoices(client))
@@ -45,12 +47,12 @@ func Register(api huma.API, client *invoiceapi.Client) {
 	}, getInvoice(client))
 
 	huma.Register(api, huma.Operation{
-		OperationID: "editInvoice",
+		OperationID: "updateInvoice",
 		Method:      http.MethodPut,
 		Path:        invoicePath,
 		Summary:     "Replace the client and items of a created invoice (amounts recomputed by the server).",
 		Tags:        tags,
-	}, editInvoice(client))
+	}, updateInvoice(client))
 
 	huma.Register(api, huma.Operation{
 		OperationID:   "deleteInvoice",

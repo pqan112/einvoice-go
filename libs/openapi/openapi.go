@@ -34,11 +34,14 @@ const pageHTML = `<!DOCTYPE html>
 // page is parsed once. A parse error is a programmer error, so Must panics at start-up.
 var page = template.Must(template.New("docs").Parse(pageHTML))
 
+// DocsPath is the Swagger UI path under the prefix.
+const DocsPath = "/docs"
+
 // Register adds GET <prefix>/docs (Swagger UI) to r. The spec itself, <prefix>/openapi.yaml, is served by huma.
 func Register(r gin.IRoutes, prefix, title string) {
 	specURL := prefix + "/openapi.yaml"
 
-	r.GET(prefix+"/docs", func(c *gin.Context) {
+	r.GET(prefix+DocsPath, func(c *gin.Context) {
 		// Render into a buffer first so a template error can still become a 500.
 		var buf bytes.Buffer
 		data := struct {

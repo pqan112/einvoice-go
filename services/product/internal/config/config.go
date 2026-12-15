@@ -6,7 +6,7 @@ import (
 	"github.com/pqan/einvoice/libs/postgres"
 )
 
-// Config is the typed view of the environment: the shared Base plus the product port.
+// Config is the typed view of the environment: the shared Base, the port and Postgres.
 type Config struct {
 	// Embedded without a field name: Base fields and methods (GinMode, SlogLevel) are promoted to Config.
 	sharedconfig.Base

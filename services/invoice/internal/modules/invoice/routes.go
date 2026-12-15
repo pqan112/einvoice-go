@@ -17,6 +17,6 @@ func Register(r gin.IRoutes, ctl *Controller) {
 	r.POST(invoicesPath, filters.Wrap(ctl.create))
 	r.GET(invoicesPath, filters.Wrap(ctl.list))
 	r.GET(invoicePath, filters.Wrap(ctl.get))
-	r.PUT(invoicePath, filters.Wrap(ctl.edit))
+	r.PUT(invoicePath, filters.Wrap(ctl.update))
 	r.DELETE(invoicePath, filters.Wrap(ctl.delete))
 }

@@ -156,10 +156,10 @@ Hiện tại handler này chưa làm gì thêm ngoài chuyển tiếp, nên prox
 
 ### Làm gì
 
-- `getJSON[T]` đổi thành `doJSON[T](ctx, c, method, u, body, what)`: một hàm cho mọi verb thay vì một hàm mỗi verb. `body` là `any` (chỉ chỗ này, vì GET gửi `nil`, PUT gửi `EditInvoiceRequest`); `nil` nghĩa là không gửi body.
+- `getJSON[T]` đổi thành `doJSON[T](ctx, c, method, u, body, what)`: một hàm cho mọi verb thay vì một hàm mỗi verb. `body` là `any` (chỉ chỗ này, vì GET gửi `nil`, PUT gửi `UpdateInvoiceRequest`); `nil` nghĩa là không gửi body.
 - Chấp nhận 200 và 204 là thành công; còn lại qua `statusError` (404, 400, 409 có sentinel, mã khác là lỗi chung).
-- Method mới: `EditInvoice(ctx, id, EditInvoiceRequest)` (PUT) và `DeleteInvoice(ctx, id, hard)` (DELETE). Query `hard=true` dựng trên bản copy của URL, không nối chuỗi (từ commit 20m dùng `query.Values(DeleteQuery{Hard: hard})`).
-- Request type (`CreateInvoiceRequest`, `EditInvoiceRequest`, `ClientRequest`, `ItemRequest`, `DeleteQuery`) chuyển vào `libs/invoiceapi/request.go` vì bff cần để bind và gửi, invoice cần để bind: một nơi, không lệch giữa hai service.
+- Method mới: `UpdateInvoice(ctx, id, UpdateInvoiceRequest)` (PUT) và `DeleteInvoice(ctx, id, hard)` (DELETE). Query `hard=true` dựng trên bản copy của URL, không nối chuỗi (từ commit 20m dùng `query.Values(DeleteQuery{Hard: hard})`). (đổi tên ở commit 23: Edit -> Update, giống product và NestJS)
+- Request type (`CreateInvoiceRequest`, `UpdateInvoiceRequest`, `ClientRequest`, `ItemRequest`, `DeleteQuery`) chuyển vào `libs/invoiceapi/request.go` vì bff cần để bind và gửi, invoice cần để bind: một nơi, không lệch giữa hai service.
 - bff có handler riêng cho POST, PUT và DELETE (như Get/List); chỉ đường dẫn sâu (`NoRoute`) còn đi qua proxy.
 - `CreateInvoice(ctx, CreateInvoiceRequest)` (POST): invoice trả 201, nên `doJSON` nhận cả 200 và 201 là thành công.
 
