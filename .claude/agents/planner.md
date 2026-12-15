@@ -17,7 +17,7 @@ Send calls 1–5 in ONE parallel batch, each raced against its timeout (`.claude
 3. `.venv/Scripts/graphify query "<question>"` before any grep or source read (15s; on timeout Grep/Read, say "graphify skipped").
 4. The matching NestJS commit in `D:\workspace\einvoice` (`git show --stat <hash>`, then key files).
 5. The `.claude/rules/*.md` and `.claude/guides/*.md` that apply, and this commit's `docs/go/` topic doc.
-6. A library or Go API not yet verified in this repo: agent `go-researcher`.
+6. A library or Go API not yet verified in this repo: agent `go-researcher`. An architecture question (service calls, resilience, consistency): skill `microservice-best-practice`.
 
 ## Return
 
