@@ -1209,3 +1209,76 @@ Một hàm generic nhận method value của Gin (`c.ShouldBindJSON`, `c.ShouldB
 ### Q: Closure factory có hỗ trợ viết unit test không? (câu hỏi của bạn trong buổi học)
 
 Có. `getInvoice(client)` là hàm thường trả về một `HandlerFunc`, nên test gọi factory rồi chạy handler với `gin.CreateTestContext` và `httptest.NewRecorder`. `invoiceapi.New(baseURL, httpClient)` nhận URL và `http.Client` từ ngoài, nên trỏ nó vào `httptest.Server` giả là đủ, không cần mock interface. Struct `Controller` không test dễ hơn, chỉ khác cách giữ `client`. Chưa viết test: luật là sau commit 53.
+
+## Commit 20q: huma, OpenAPI sinh từ struct
+
+### Thuật ngữ
+
+- **huma**: thư viện Go (`github.com/danielgtaylor/huma/v2`) đăng ký route kiểu "typed handler": handler nhận một struct input đã được validate và trả struct output. Từ các struct đó huma tự sinh OpenAPI 3.1.
+- **Operation**: một route trong OpenAPI (method + path + `operationId` + input + output). `huma.Register(api, huma.Operation{...}, handler)` tạo một operation.
+- **Adapter** (`humagin`): lớp nối huma với router có sẵn. `humagin.NewWithGroup(engine, apiGroup, cfg)` gắn route của huma vào nhóm `/api` của Gin, nên middleware `engine.Use(...)` vẫn chạy cho các route này.
+- **JSON Schema**: cách mô tả hình dạng JSON (kiểu, `maxLength`, `pattern`, `minimum`...). huma đọc struct tag rồi vừa dùng nó để validate request, vừa ghi nó vào spec. Một nguồn, hai việc: spec không thể lệch khỏi code.
+- **Code-first vs spec-first**: code-first = viết code, sinh spec (huma, NestJS `SwaggerModule`). Spec-first = viết file yaml trước, sinh code (oapi-codegen). Trước 20q bff có file `openapi.yaml` 875 dòng viết tay và đã lệch code; giờ file này bị xoá.
+- **Ghi đè package var**: huma để hàm tạo lỗi trong biến package (`huma.NewError`, `huma.NewErrorWithContext`). Gán hàm của mình vào đó là cách huma cho phép đổi dạng lỗi. Giống thay một "công tắc" toàn cục, nên chỉ làm một lần, trước `huma.Register` đầu tiên.
+- **`StatusError`**: interface của huma có 2 method `GetStatus() int` và `Error() string`. `*filters.ErrorResponse` có cả hai (receiver con trỏ) nên Go tự coi nó thoả interface, không cần khai báo `implements`.
+
+### Cách chạy
+
+```text
+request ──► engine.Use (ProcessID, RequestLog, Recover, BodyLimit) ──► huma: parse + validate theo tag
+        └─► handler(ctx, *input) ──► typed client ──► invoice/product
+lỗi: handler `return nil, err` ──► huma gọi NewErrorWithContext ──► filters.newHumaError ──► envelope
+```
+
+- Handler bff không còn `gin.Context`: nhận `ctx context.Context` (có processId nên `libs/httpclient` vẫn gửi `X-Process-Id`) và `*input`.
+- Input là struct: field `Body` là JSON body; struct nhúng (`invoiceapi.IDParam`, `DeleteQuery`) thêm path/query. Output là `dto.Output[T]{Body: dto.NewResponse(...)}`, envelope giữ nguyên `{message, statusCode, processId, data}`.
+- 204: output `*struct{}` và `return nil, nil`; `DefaultStatus: http.StatusNoContent` ở `routes.go`.
+
+### Tag huma cạnh tag `binding`
+
+Struct trong `libs/invoiceapi`, `libs/productapi`, `libs/listquery` giữ nguyên `binding` (service vẫn bind bằng Gin), thêm tag huma cho bff. Một struct vẫn là một hợp đồng; đổi luật thì sửa cả hai nhóm tag.
+
+| `binding` (Gin) | tag huma |
+| --------------- | -------- |
+| `notblank` | `pattern:"\\S"` |
+| `max=N` | `maxLength:"N"` |
+| `email` / `uuid` | `format:"email"` / `format:"uuid"` |
+| `mongodb` | `pattern:"^[a-f0-9]{24}$"` |
+| `gt=0` / `gte=0` / `lte=N` | `minimum:"1"` / `minimum:"0"` / `maximum:"N"` |
+| `min=1,max=100,dive` (slice) | `minItems:"1" maxItems:"100"` |
+| `oneof=asc desc` | `enum:"asc,desc"` |
+| `form:"page"` / `uri:"id"` | `query:"page"` / `path:"id"` |
+
+Field số `price`, `unitPrice`, `vatRate` (và `total`, `description`) có `required:"false"`: huma mặc định bắt buộc, còn hợp đồng cũ cho thiếu thì bằng 0.
+
+### Lỗi: giữ hợp đồng cũ
+
+`libs/filters/huma.go` (`UseHuma`) đổi lỗi của huma thành envelope cũ:
+
+- Lỗi handler trả về đi qua `statusOf` (apperr: 404/409/400, quá lớn: 413, còn lại: 500 + log một lần), giống `writeError`.
+- Validate hỏng: huma trả 422, ta đổi thành **400** (như NestJS `ValidationPipe`).
+- `errors[]` mỗi phần tử `{field, rule, message}`:
+  - `field`: bỏ tiền tố `body.`/`query.`/`path.` (`items[0].name`); với field thiếu, huma chỉ trỏ tới object cha nên ta lấy tên từ câu `expected required property X to be present`.
+  - `rule`: mã ngắn (`required`, `notblank`, `max`, `min`, `oneof`, `email`, `uuid`, `mongodb`) tra từ bảng prefix của câu thông báo huma. Câu lạ thì `rule` = nguyên văn câu huma.
+  - `message`: câu mặc định cho từng rule (`must be at most 200 characters`).
+- Bảng này gắn với huma v2.41.0: nâng version thì kiểm lại các prefix. huma không có tag message riêng cho từng field, nên không có message tuỳ biến theo field.
+
+Ví dụ thật: `POST /api/invoices` với `client.name=" "`, `email="x"`, thiếu `address` trả `field: client.address, rule: required`, `client.email: email`, `client.name: notblank`.
+
+### Cấu hình huma (`humaConfig` trong `app.go`)
+
+- `DocsPath = ""`: giữ trang Swagger UI của ta (`libs/openapi`), không dùng trang có sẵn của huma.
+- `CreateHooks = nil`: hook mặc định thêm field `$schema` vào mọi body.
+- `AllowAdditionalPropertiesByDefault = true`: Gin bỏ qua field thừa, huma mặc định từ chối.
+- `Servers = /api`: path trong spec là `/invoices`, thực tế phục vụ dưới `/api`.
+- `DOCS_ENABLED=false`: `OpenAPIPath = ""` nên `/api/openapi.yaml` và `/api/docs` đều 404.
+
+### Bỏ đi
+
+- `services/bff/.../docs/openapi.yaml` và `invoice.openapi.yaml`, `openapi.RegisterSpec`: spec sinh từ struct, không còn yaml viết tay. Trang `/api/docs` chỉ còn spec bff, không còn dropdown.
+- Health probe không còn trong spec bff (huma chỉ mô tả route của huma; `libs/health` vẫn là Gin).
+- bff không còn `filters.RegisterValidators()` và `filters.Errors()` (không còn bind hay `c.Error`). Hai thứ này vẫn ở `libs/filters` cho invoice, product.
+
+### So với NestJS
+
+`libs/configuration/src/lib/swagger.config.ts` gọi `SwaggerModule.createDocument`: sinh spec từ decorator (`@ApiProperty`, `@IsString`...) lúc chạy. huma cũng code-first, chỉ khác là nguồn là struct tag. Điểm hay hơn: cùng một tag vừa validate vừa mô tả spec, còn NestJS cần cả decorator validate lẫn decorator Swagger.

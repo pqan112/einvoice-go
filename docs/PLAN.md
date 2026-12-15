@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (22 xong, chờ commit).
-- **Commit tiếp theo:** 20q (huma thay yaml tay, user chọn làm ngay sau 22). Sau đó 22a (validate `productId`); 20p hoãn tới khi có Kafka.
+- **Commit đang làm:** chưa có (20q xong, chờ commit).
+- **Commit tiếp theo:** 22a (validate `productId`); 20p hoãn tới khi có Kafka.
 
 ## Việc cần làm ở commit sau
 
@@ -35,6 +35,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Nhật ký
 
+- 2026-12-15 — **Commit 20q:** bff chuyển 10 route sang huma v2.41.0 (`humagin`), OpenAPI sinh từ struct, xóa `openapi.yaml` và `invoice.openapi.yaml` (không còn yaml tay, không còn dropdown). `libs/filters/huma.go` ghi đè lỗi huma về envelope; `errors[]` = `{field, rule, message}` (rule ngắn, bỏ tiền tố `body.`/`query.`/`path.`, message mặc định theo rule; huma không có message tùy chỉnh theo field). Health không còn trong spec. Reviewer PASS sau 1 vòng sửa. `make check` xanh, coder chạy live bff trên 18080. Lesson 20q.
 - 2026-12-15 — **Commit 22:** product CRUD + list phân trang (`services/product/internal/modules/product`, sqlc: sort bằng `CASE`, search `strpos`), xóa mềm `deleted_at` + `?hard=true` (migration 00002, unique index một phần trên `sku`), `libs/productapi`, bff `/api/products`, `DoJSON` chuyển sang `libs/httpclient`. `productId` của invoice hoãn sang 22a; OpenAPI vẫn yaml tay, huma (20q) ngay sau. Reviewer PASS sau 1 vòng sửa. `make check` xanh, chưa chạy live. Lesson 22.
 - 2026-12-15 — **Commit 21a:** `internal/app/modules/` → `internal/modules/` ở bff và invoice, `internal/app/app.go` giữ lại (wiring); đảo lựa chọn của 12a. Cập nhật `coding.md`, docs go/04-06, comment `infra.go`. `make check` xanh, chưa chạy live, light path (không planner/reviewer). Lesson 21a.
 - 2026-12-09 — **Commit 01:** dựng bộ workflow: `CLAUDE.md`, `.claude/` (rules, skills, agents), `.githooks/`, tag memorygraph `einvoice-go`. Stack đề xuất: ServeMux (sau đó Gin ở 18a), mongo-driver v2, pgx + sqlc + goose, franz-go, grpc + buf, slog, DI thủ công.
@@ -67,6 +68,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-12 — **Commit 15:** `libs/httpclient` (`Config` + `New`, timeout/dial/pool qua env), bff tạo client một lần, typed client và reverse proxy dùng chung Transport. Docs go/05 + lesson 15.
 
 ## Review list
+
+- Commit 20q: chưa mở Swagger UI trên trình duyệt ("Try it out" với `servers: /api`). Chưa kiểm: POST bỏ `description` sản phẩm (pointer + `required:"false"`), lớp nào trả 413 (huma hay `BodyLimit`). Bảng map message huma ở `libs/filters/huma.go` phải kiểm lại khi nâng huma. `.claude/agent-memory/planner/*` bị sửa (planner tự ghi nhớ), commit riêng hoặc cùng.
 
 - Commit 22: chưa chạy live. Các bước curl ở mục Quan sát của lesson 22. Chưa kiểm: migration 00002 trên Postgres thật (tên constraint `products_sku_key`), `ORDER BY CASE` + `strpos`, `openapi.yaml` hợp lệ (chưa parse), route invoice sau khi chuyển `DoJSON` (error prefix đổi thành `httpclient:`). `deleted_at` sinh `pgtype.Timestamptz`.
 

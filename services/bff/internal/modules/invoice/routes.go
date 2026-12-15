@@ -1,23 +1,63 @@
 package invoice
 
 import (
-	"github.com/gin-gonic/gin"
+	"net/http"
 
-	"github.com/pqan/einvoice/libs/filters"
+	"github.com/danielgtaylor/huma/v2"
+
 	"github.com/pqan/einvoice/libs/invoiceapi"
 )
 
 const (
 	invoicesPath = "/invoices"
-	invoicePath  = "/invoices/:id"
+	invoicePath  = "/invoices/{id}"
+	tagInvoices  = "invoices"
 )
 
-// Register lists every typed-client route. r is the /api group, so paths are relative to it.
-// Global middleware is set in app.go, not here.
-func Register(r gin.IRoutes, client *invoiceapi.Client) {
-	r.POST(invoicesPath, filters.Wrap(createInvoice(client)))
-	r.GET(invoicesPath, filters.Wrap(listInvoices(client)))
-	r.GET(invoicePath, filters.Wrap(getInvoice(client)))
-	r.PUT(invoicePath, filters.Wrap(editInvoice(client)))
-	r.DELETE(invoicePath, filters.Wrap(deleteInvoice(client)))
+// Register adds every typed-client route as a huma operation; the OpenAPI spec is built from these and the input/output structs.
+// api paths are relative to the /api group. Global middleware is set in app.go, not here.
+func Register(api huma.API, client *invoiceapi.Client) {
+	tags := []string{tagInvoices}
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "createInvoice",
+		Method:        http.MethodPost,
+		Path:          invoicesPath,
+		Summary:       "Create an invoice (status created, amounts computed by the server).",
+		Tags:          tags,
+		DefaultStatus: http.StatusCreated,
+	}, createInvoice(client))
+
+	huma.Register(api, huma.Operation{
+		OperationID: "listInvoices",
+		Method:      http.MethodGet,
+		Path:        invoicesPath,
+		Summary:     "List invoices with pagination, filters, search and sort.",
+		Tags:        tags,
+	}, listInvoices(client))
+
+	huma.Register(api, huma.Operation{
+		OperationID: "getInvoice",
+		Method:      http.MethodGet,
+		Path:        invoicePath,
+		Summary:     "Get one invoice.",
+		Tags:        tags,
+	}, getInvoice(client))
+
+	huma.Register(api, huma.Operation{
+		OperationID: "editInvoice",
+		Method:      http.MethodPut,
+		Path:        invoicePath,
+		Summary:     "Replace the client and items of a created invoice (amounts recomputed by the server).",
+		Tags:        tags,
+	}, editInvoice(client))
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "deleteInvoice",
+		Method:        http.MethodDelete,
+		Path:          invoicePath,
+		Summary:       "Delete a created invoice. Soft by default (hidden from get and list); hard=true removes the document.",
+		Tags:          tags,
+		DefaultStatus: http.StatusNoContent,
+	}, deleteInvoice(client))
 }

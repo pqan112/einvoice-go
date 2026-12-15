@@ -1,113 +1,91 @@
 package invoice
 
 import (
+	"context"
 	"net/http"
 
-	"github.com/gin-gonic/gin"
-
 	"github.com/pqan/einvoice/libs/dto"
-	"github.com/pqan/einvoice/libs/filters"
 	"github.com/pqan/einvoice/libs/invoiceapi"
+	"github.com/pqan/einvoice/libs/listquery"
 )
 
+// Input structs for huma: huma fills a struct from the request and validates it with the huma tags.
+// A field named Body is the JSON body; embedded structs add their path/query fields (their fields are promoted).
+type (
+	editInput struct {
+		invoiceapi.IDParam
+		Body invoiceapi.EditInvoiceRequest
+	}
+	createInput struct {
+		Body invoiceapi.CreateInvoiceRequest
+	}
+	deleteInput struct {
+		invoiceapi.IDParam
+		invoiceapi.DeleteQuery
+	}
+)
+
+// Every handler returns the typed-client error unchanged: filters.UseHuma maps it to the error envelope.
+// Each factory below is a closure that keeps client; huma calls the returned function once per request.
+
 // getInvoice answers GET /api/invoices/{id} by calling invoice through the typed client.
-// client.GetInvoice is the method declared on *invoiceapi.Client (libs/invoiceapi); the client already knows invoice's URL.
-func getInvoice(client *invoiceapi.Client) filters.HandlerFunc {
-	// Closure: keeps client; Gin calls it once per request.
-	return func(c *gin.Context) error {
-		// Bind[T]: T is the type argument; c.ShouldBindUri is a method value bound to c (passed, not called).
-		p, err := filters.Bind[invoiceapi.IDParam](c.ShouldBindUri)
+func getInvoice(client *invoiceapi.Client) func(context.Context, *invoiceapi.IDParam) (*dto.Output[invoiceapi.Invoice], error) {
+	return func(ctx context.Context, in *invoiceapi.IDParam) (*dto.Output[invoiceapi.Invoice], error) {
+		inv, err := client.GetInvoice(ctx, in.ID)
 		if err != nil {
-			return err
+			return nil, err
 		}
-
-		inv, err := client.GetInvoice(c.Request.Context(), p.ID)
-		if err != nil {
-			return err
-		}
-		dto.WriteJSON(c, http.StatusOK, inv)
-		return nil
+		body := dto.NewResponse(ctx, http.StatusOK, inv)
+		return &dto.Output[invoiceapi.Invoice]{Body: body}, nil
 	}
 }
 
-// listInvoices answers GET /api/invoices. bff checks the shape of the query (binding tags);
+// listInvoices answers GET /api/invoices. huma checks the shape of the query (huma tags);
 // invoice still owns the domain rules (sortBy whitelist, date range) and bff repeats its 400 message.
-func listInvoices(client *invoiceapi.Client) filters.HandlerFunc {
-	// Closure: keeps client; Gin calls it once per request.
-	return func(c *gin.Context) error {
-		q, err := filters.Bind[invoiceapi.ListQuery](c.ShouldBindQuery)
+func listInvoices(client *invoiceapi.Client) func(context.Context, *invoiceapi.ListQuery) (*dto.Output[listquery.Page[invoiceapi.Invoice]], error) {
+	return func(ctx context.Context, in *invoiceapi.ListQuery) (*dto.Output[listquery.Page[invoiceapi.Invoice]], error) {
+		page, err := client.ListInvoices(ctx, *in)
 		if err != nil {
-			return err
+			return nil, err
 		}
-
-		page, err := client.ListInvoices(c.Request.Context(), q)
-		if err != nil {
-			return err
-		}
-		dto.WriteJSON(c, http.StatusOK, page)
-		return nil
+		body := dto.NewResponse(ctx, http.StatusOK, page)
+		return &dto.Output[listquery.Page[invoiceapi.Invoice]]{Body: body}, nil
 	}
 }
 
-// createInvoice answers POST /api/invoices with 201. bff checks the shape of the body (binding tags);
+// createInvoice answers POST /api/invoices with 201 (DefaultStatus in routes.go; the envelope repeats it).
 // invoice still owns the rules and bff repeats its error message.
-func createInvoice(client *invoiceapi.Client) filters.HandlerFunc {
-	// Closure: keeps client; Gin calls it once per request.
-	return func(c *gin.Context) error {
-		req, err := filters.Bind[invoiceapi.CreateInvoiceRequest](c.ShouldBindJSON)
+func createInvoice(client *invoiceapi.Client) func(context.Context, *createInput) (*dto.Output[invoiceapi.Invoice], error) {
+	return func(ctx context.Context, in *createInput) (*dto.Output[invoiceapi.Invoice], error) {
+		inv, err := client.CreateInvoice(ctx, in.Body)
 		if err != nil {
-			return err
+			return nil, err
 		}
-
-		inv, err := client.CreateInvoice(c.Request.Context(), req)
-		if err != nil {
-			return err
-		}
-		dto.WriteJSON(c, http.StatusCreated, inv)
-		return nil
+		body := dto.NewResponse(ctx, http.StatusCreated, inv)
+		return &dto.Output[invoiceapi.Invoice]{Body: body}, nil
 	}
 }
 
-// editInvoice answers PUT /api/invoices/{id}. bff checks the shape of the body (binding tags);
+// editInvoice answers PUT /api/invoices/{id}.
 // invoice owns the rules (only a created invoice can change) and bff repeats its 404/409 message.
-func editInvoice(client *invoiceapi.Client) filters.HandlerFunc {
-	// Closure: keeps client; Gin calls it once per request.
-	return func(c *gin.Context) error {
-		p, err := filters.Bind[invoiceapi.IDParam](c.ShouldBindUri)
+func editInvoice(client *invoiceapi.Client) func(context.Context, *editInput) (*dto.Output[invoiceapi.Invoice], error) {
+	return func(ctx context.Context, in *editInput) (*dto.Output[invoiceapi.Invoice], error) {
+		inv, err := client.EditInvoice(ctx, in.ID, in.Body)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		req, err := filters.Bind[invoiceapi.EditInvoiceRequest](c.ShouldBindJSON)
-		if err != nil {
-			return err
-		}
-
-		inv, err := client.EditInvoice(c.Request.Context(), p.ID, req)
-		if err != nil {
-			return err
-		}
-		dto.WriteJSON(c, http.StatusOK, inv)
-		return nil
+		body := dto.NewResponse(ctx, http.StatusOK, inv)
+		return &dto.Output[invoiceapi.Invoice]{Body: body}, nil
 	}
 }
 
 // deleteInvoice answers DELETE /api/invoices/{id}[?hard=true] with 204 and no body.
-func deleteInvoice(client *invoiceapi.Client) filters.HandlerFunc {
-	// Closure: keeps client; Gin calls it once per request.
-	return func(c *gin.Context) error {
-		p, err := filters.Bind[invoiceapi.IDParam](c.ShouldBindUri)
-		if err != nil {
-			return err
+// *struct{} is an output with no fields, so huma writes only the status (DefaultStatus in routes.go).
+func deleteInvoice(client *invoiceapi.Client) func(context.Context, *deleteInput) (*struct{}, error) {
+	return func(ctx context.Context, in *deleteInput) (*struct{}, error) {
+		if err := client.DeleteInvoice(ctx, in.ID, in.Hard); err != nil {
+			return nil, err
 		}
-		q, err := filters.Bind[invoiceapi.DeleteQuery](c.ShouldBindQuery)
-		if err != nil {
-			return err
-		}
-
-		if err := client.DeleteInvoice(c.Request.Context(), p.ID, q.Hard); err != nil {
-			return err
-		}
-		c.Status(http.StatusNoContent)
-		return nil
+		return nil, nil
 	}
 }

@@ -2,10 +2,11 @@
 package app
 
 import (
-	"fmt"
 	"net/http"
 	"strings"
 
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humagin"
 	"github.com/gin-gonic/gin"
 
 	"github.com/pqan/einvoice/libs/filters"
@@ -33,25 +34,26 @@ func New(cfg config.Config) (http.Handler, error) {
 
 	gin.SetMode(cfg.GinMode())
 	engine := gin.New()
-	// Order matters: ProcessID first, RequestLog next (sees the ID), Recover next so a panic still gets a logged 500,
-	// Errors inside RequestLog so the log line sees the final status; a panic skips Errors and reaches Recover.
+	// Order matters: ProcessID first, RequestLog next (sees the ID), Recover next so a panic still gets a logged 500.
+	// huma writes its own errors, so there is no Errors middleware here.
 	engine.Use(
 		middlewares.ProcessID(),
 		middlewares.RequestLog(),
 		filters.Recover(),
-		filters.Errors(),
 		middlewares.BodyLimit(maxBodyBytes),
 	)
-	if err := filters.RegisterValidators(); err != nil {
-		return nil, fmt.Errorf("register validators: %w", err)
-	}
 	health.Register(engine)
 
 	if cfg.DocsEnabled {
 		docsmodule.Register(engine, APIPrefix)
 	}
 
-	api := engine.Group(APIPrefix)
+	// UseHuma must run before the first huma.Register: huma takes the error type of the spec from it.
+	filters.UseHuma()
+	apiGroup := engine.Group(APIPrefix)
+	// humagin.NewWithGroup lets huma add its routes (and /api/openapi.yaml) to the existing /api group,
+	// so the middleware above runs for them too.
+	api := humagin.NewWithGroup(engine, apiGroup, humaConfig(cfg.DocsEnabled))
 	invoiceClient := invoiceapi.New(cfg.InvoiceURL, client)
 	invoicemodule.Register(api, invoiceClient)
 	productClient := productapi.New(cfg.ProductURL, client)
@@ -79,6 +81,24 @@ func New(cfg config.Config) (http.Handler, error) {
 	})
 
 	return engine, nil
+}
+
+// humaConfig is the huma setup: the defaults, minus what we do not want.
+func humaConfig(docsEnabled bool) huma.Config {
+	humaCfg := huma.DefaultConfig("eInvoice bff API", "v1")
+	// Our Swagger UI page (libs/openapi) replaces huma's built-in docs page.
+	humaCfg.DocsPath = ""
+	humaCfg.SchemasPath = ""
+	// The default hook adds a "$schema" field to every response body; our envelope stays as it is.
+	humaCfg.CreateHooks = nil
+	// Gin ignored unknown JSON fields; huma rejects them by default.
+	humaCfg.AllowAdditionalPropertiesByDefault = true
+	// Spec paths are /invoices, served under /api.
+	humaCfg.Servers = []*huma.Server{{URL: APIPrefix}}
+	if !docsEnabled {
+		humaCfg.OpenAPIPath = ""
+	}
+	return humaCfg
 }
 
 // serve adapts a net/http handler (the reverse proxy) to a Gin route:

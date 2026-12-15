@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 
@@ -19,6 +20,21 @@ type Response[T any] struct {
 	Data T `json:"data"`
 }
 
+// Output is what a huma handler returns: huma writes Body as the JSON response.
+type Output[T any] struct {
+	Body Response[T]
+}
+
+// NewResponse builds the envelope; the processId comes from ctx (set by the ProcessID middleware).
+func NewResponse[T any](ctx context.Context, status int, data T) Response[T] {
+	return Response[T]{
+		Message:    http.StatusText(status),
+		StatusCode: status,
+		ProcessID:  middlewares.ProcessIDFrom(ctx),
+		Data:       data,
+	}
+}
+
 // Write encodes body as JSON with the given status, without the envelope.
 // The header must be set before WriteHeader, so keep both here.
 func Write(w http.ResponseWriter, status int, body any) {
@@ -30,10 +46,5 @@ func Write(w http.ResponseWriter, status int, body any) {
 // WriteJSON wraps data in a Response and writes it with the given status.
 // Go infers T from data, so callers write dto.WriteJSON(c, status, inv) without naming the type.
 func WriteJSON[T any](c *gin.Context, status int, data T) {
-	Write(c.Writer, status, Response[T]{
-		Message:    http.StatusText(status),
-		StatusCode: status,
-		ProcessID:  middlewares.ProcessIDFrom(c.Request.Context()),
-		Data:       data,
-	})
+	Write(c.Writer, status, NewResponse(c.Request.Context(), status, data))
 }

@@ -49,11 +49,11 @@ type Invoice struct {
 type ListQuery struct {
 	// Embedded struct (no field name): its fields are promoted, so q.Page means q.Params.Page, and Gin and go-querystring (url tags) flatten them too.
 	listquery.Params
-	Status Status `form:"status" url:"status,omitempty" binding:"omitempty,oneof=created sent paid"`
+	Status Status `form:"status" url:"status,omitempty" binding:"omitempty,oneof=created sent paid" query:"status" enum:"created,sent,paid"`
 	// Zero means "not sent" (also for ?createdTo=). Format is RFC3339, e.g. 2026-01-02T15:04:05Z.
 	// The layout tag keeps nanoseconds when the client sends the time; omitempty skips a zero time.
-	CreatedFrom time.Time `form:"createdFrom" url:"createdFrom,omitempty" layout:"2006-01-02T15:04:05.999999999Z07:00"`
-	CreatedTo   time.Time `form:"createdTo" url:"createdTo,omitempty" layout:"2006-01-02T15:04:05.999999999Z07:00"`
+	CreatedFrom time.Time `form:"createdFrom" url:"createdFrom,omitempty" query:"createdFrom" layout:"2006-01-02T15:04:05.999999999Z07:00"`
+	CreatedTo   time.Time `form:"createdTo" url:"createdTo,omitempty" query:"createdTo" layout:"2006-01-02T15:04:05.999999999Z07:00"`
 }
 
 // Client calls the invoice service over HTTP.

@@ -2,6 +2,7 @@
 package filters
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -22,12 +23,15 @@ import (
 const (
 	internalMessage   = "internal server error"
 	validationMessage = "validation failed"
+	tooLargeMessage   = "request body too large"
 )
 
-// FieldError names one field that failed validation and the rule it broke (the validator tag, e.g. "required").
+// FieldError names one field that failed validation and the rule it broke (a short code, e.g. "required").
+// Message is a human text for the rule; only the huma path (bff) fills it, the Gin services leave it empty.
 type FieldError struct {
-	Field string `json:"field"`
-	Rule  string `json:"rule"`
+	Field   string `json:"field"`
+	Rule    string `json:"rule"`
+	Message string `json:"message,omitempty"`
 }
 
 // ValidationError is a bind error with the failed fields; it is an apperr.ErrInvalid (400).
@@ -46,12 +50,31 @@ func (e *ValidationError) Unwrap() []error {
 	return []error{apperr.ErrInvalid, e.cause}
 }
 
-// errorBody is the error envelope {message, statusCode, processId} plus the optional field list.
-type errorBody struct {
+// ErrorResponse is the error envelope {message, statusCode, processId} plus the optional field list.
+// It is exported because huma names the error schema in the OpenAPI spec after this type.
+type ErrorResponse struct {
 	Message    string       `json:"message"`
 	StatusCode int          `json:"statusCode"`
 	ProcessID  string       `json:"processId,omitempty"`
 	Errors     []FieldError `json:"errors,omitempty"`
+}
+
+// Error and GetStatus (pointer receiver) make *ErrorResponse satisfy huma.StatusError, so huma can return it.
+func (e *ErrorResponse) Error() string {
+	return e.Message
+}
+
+func (e *ErrorResponse) GetStatus() int {
+	return e.StatusCode
+}
+
+func newErrorResponse(ctx context.Context, status int, message string, fields []FieldError) *ErrorResponse {
+	return &ErrorResponse{
+		Message:    message,
+		StatusCode: status,
+		ProcessID:  middlewares.ProcessIDFrom(ctx),
+		Errors:     fields,
+	}
 }
 
 // Write sends the error envelope with the given status.
@@ -60,12 +83,7 @@ func Write(w http.ResponseWriter, r *http.Request, status int, message string) {
 }
 
 func writeBody(w http.ResponseWriter, r *http.Request, status int, message string, fields []FieldError) {
-	dto.Write(w, status, errorBody{
-		Message:    message,
-		StatusCode: status,
-		ProcessID:  middlewares.ProcessIDFrom(r.Context()),
-		Errors:     fields,
-	})
+	dto.Write(w, status, newErrorResponse(r.Context(), status, message, fields))
 }
 
 // NoRoute answers a request that matched no route with the 404 envelope.
@@ -103,7 +121,7 @@ func writeError(c *gin.Context, err error) {
 
 	if status == http.StatusRequestEntityTooLarge {
 		// Fixed text: the Go error text (*http.MaxBytesError) must not reach the client.
-		Write(c.Writer, c.Request, status, "request body too large")
+		Write(c.Writer, c.Request, status, tooLargeMessage)
 		return
 	}
 
