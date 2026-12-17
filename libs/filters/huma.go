@@ -86,7 +86,7 @@ func newHumaError(hctx huma.Context, status int, msg string, errs ...error) huma
 		return newHandlerError(ctx, errs[0])
 	}
 	if status == http.StatusRequestEntityTooLarge {
-		return newErrorResponse(ctx, status, tooLargeMessage, nil)
+		return newErrorResponse(ctx, status, TooLargeMessage, nil)
 	}
 	if status == http.StatusUnprocessableEntity {
 		// huma answers 422 for a failed validation; our contract (and NestJS ValidationPipe) is 400.
@@ -107,9 +107,10 @@ func newHandlerError(ctx context.Context, err error) *ErrorResponse {
 			"error", err,
 		)
 		return newErrorResponse(ctx, status, internalMessage, nil)
-	case http.StatusRequestEntityTooLarge:
-		return newErrorResponse(ctx, status, tooLargeMessage, nil)
 	default:
+		if message, fixed := fixedMessages[status]; fixed {
+			return newErrorResponse(ctx, status, message, nil)
+		}
 		return newErrorResponse(ctx, status, err.Error(), nil)
 	}
 }

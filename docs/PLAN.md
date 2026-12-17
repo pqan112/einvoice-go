@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (23 xong, chờ commit).
-- **Commit tiếp theo:** 24 (map lỗi downstream sang problem+json); 20p hoãn tới khi có Kafka.
+- **Commit đang làm:** chưa có (24 xong, chờ commit).
+- **Commit tiếp theo:** 25 (user role); 20p hoãn tới khi có Kafka.
 
 ## Việc cần làm ở commit sau
 
@@ -36,6 +36,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Nhật ký
 
+- 2026-12-18 — **Commit 24:** typed client map lỗi transport: timeout → `apperr.ErrTimeout` (504), lỗi kết nối → `apperr.ErrUnavailable` (502), message cố định, giữ envelope (không dùng problem+json, RFC 9457 mục 4). Map 4xx đã có từ 20n/22. Upstream 5xx vẫn 500, `checkProducts` giữ nguyên. `make check` xanh, chưa chạy live. Lesson 24.
 - 2026-12-15 — **Commit 23:** dọn nhất quán: invoice `Edit` → `Update` ở mọi nơi (kể cả operationId/schema Swagger bff), gom const `middlewares.MaxBodyBytes`, `openapi.DocsPath`, `invoicemodule.InvoicesPath`, `defaultSortKey`, đưa invoice giống product, sửa comment sai. Bỏ qua: server/shutdown lặp ở 3 `main.go`, đổi thứ tự method. Reviewer PASS ngay vòng đầu. `make check` xanh, chưa chạy live. Lesson 23.
 - 2026-12-15 — **Commit 22b:** skill `microservice-best-practice` (whitelist nguồn, gọi `go-researcher`, format Pattern/Rule/Source/Here/Trade-off, không nguồn thì "no source"); thêm một dòng vào `go-researcher.md` và `planner.md`. Light path, chỉ tooling. `make check` xanh, chưa thử skill thật. Lesson 22b.
 - 2026-12-15 — **Commit 22a:** invoice kiểm `productId` khi tạo/sửa qua product `POST /products/lookup` (batch, sqlc `= ANY($1::uuid[])`, `productapi.GetProducts`), dedupe + một cuộc gọi; name/price vẫn từ client; không tìm thấy → 400 `items[i].productId`, product sập → 500 (`shortcut:`). Bạn chọn batch thay N call, sau này sang saga. Reviewer PASS sau 1 vòng sửa (không `%w` lỗi upstream). `make check` xanh, chưa chạy live. Lesson 22a.
@@ -72,6 +73,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-12 — **Commit 15:** `libs/httpclient` (`Config` + `New`, timeout/dial/pool qua env), bff tạo client một lần, typed client và reverse proxy dùng chung Transport. Docs go/05 + lesson 15.
 
 ## Review list
+
+- Commit 24: chưa chạy live. Invoice dừng → `GET /api/invoices/<24-hex>` 502; `INVOICE_URL=http://10.255.255.1:8080` → 504 sau ~2s; mỗi lần chỉ một dòng log `outbound http call failed`; id lạ vẫn 404; route proxy khi invoice dừng vẫn 502.
 
 - Commit 23: chưa chạy live. Kiểm `PUT /api/invoices/{id}` 200, `/api/openapi.yaml` có `updateInvoice` + `UpdateInvoiceRequest`, `/api/docs` ra Swagger UI, lỗi PUT có prefix `update invoice:` (chưa rõ có lộ ra message 4xx không).
 

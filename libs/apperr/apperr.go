@@ -8,4 +8,7 @@ var (
 	ErrNotFound = errors.New("not found")
 	ErrConflict = errors.New("conflict")
 	ErrInvalid  = errors.New("invalid input")
+	// ErrUnavailable and ErrTimeout: a downstream call failed at transport level; filters map them to 502 and 504.
+	ErrUnavailable = errors.New("upstream unavailable")
+	ErrTimeout     = errors.New("upstream timeout")
 )

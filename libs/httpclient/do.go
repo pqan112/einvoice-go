@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 
@@ -65,12 +67,26 @@ func buildRequest(ctx context.Context, method string, u *url.URL, body any, what
 
 // send runs the request through the shared http.Client (timeouts, logging and X-Process-Id transports live there).
 // ctx is already inside req (NewRequestWithContext), so it cancels the call.
+// A transport failure becomes apperr.ErrTimeout (504) or apperr.ErrUnavailable (502); the original error stays in the chain.
 func send(client *http.Client, req *http.Request, what string) (*http.Response, error) {
 	resp, err := client.Do(req)
-	if err != nil {
+	if err == nil {
+		return resp, nil
+	}
+
+	// The caller hung up: not an upstream fault. Check first: *url.Error wraps it and would become 502.
+	if errors.Is(err, context.Canceled) {
 		return nil, fmt.Errorf("httpclient: %s: %w", what, err)
 	}
-	return resp, nil
+
+	// net.Error is an interface; *url.Error (what Client.Do returns) satisfies it with Timeout().
+	// Timeout() is true for Client.Timeout and for a dial timeout.
+	var netErr net.Error
+	if errors.As(err, &netErr) && netErr.Timeout() {
+		// Two %w (Go 1.20): errors.Is finds ErrTimeout and the original error.
+		return nil, fmt.Errorf("httpclient: %s: %w: %w", what, apperr.ErrTimeout, err)
+	}
+	return nil, fmt.Errorf("httpclient: %s: %w: %w", what, apperr.ErrUnavailable, err)
 }
 
 // decode reads the answer: 204 gives the zero value, 200 and 201 give envelope.Data, other statuses go to mapError.

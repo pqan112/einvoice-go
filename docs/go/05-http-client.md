@@ -12,12 +12,16 @@
 - **Pattern precedence (ServeMux)**: pattern cụ thể hơn thắng. `GET /api/invoices/{id}` thắng prefix `/api/invoices/`.
 
 - **RoundTripper** (commit 16): interface một method `RoundTrip(*http.Request) (*http.Response, error)`; `http.Client` giao việc gửi request thật cho nó. `http.Transport` là bản mặc định. Bọc RoundTripper giống middleware nhưng ở phía client gọi đi.
+- **502 Bad Gateway / 504 Gateway Timeout** (commit 24, RFC 9110 15.6.3 và 15.6.5): 502 là gateway (bff) không kết nối được upstream hoặc nhận trả lời không hợp lệ; 504 là gateway chờ upstream quá lâu (xem Timeout vs dial timeout ở trên).
+- **`net.Error.Timeout()`** (commit 24): interface `net.Error` có method `Timeout() bool`. `*url.Error` (kiểu `http.Client.Do` trả về) có method này, trả `true` cho cả `Client.Timeout` lẫn dial timeout; connection refused trả `false` (đã chạy thử).
+- **Nhiều `%w` (Go 1.20, commit 24)**: `fmt.Errorf("...: %w: %w", apperr.ErrTimeout, err)` giữ cả hai lỗi trong chuỗi, nên `errors.Is` tìm thấy sentinel lẫn lỗi gốc (để log).
+- **RFC 9457 problem+json** (commit 24): định dạng lỗi chuẩn (`type/title/status/detail/instance`). Không dùng: RFC nói không thay thế định dạng riêng của domain, mà envelope `{message, statusCode, processId}` là hợp đồng của bản NestJS, dùng chung ở mọi service.
 
 ## What I learned
 
 - (commit 14) bff gọi invoice qua `libs/invoiceapi`, chỉ dùng `net/http`.
 - Mỗi hop một envelope: client decode `dto.Response[Invoice]`, trả `.Data`; bff bọc lại với processId của bff.
-- Lỗi upstream (down, non-200) đều thành 500 chung ở route typed; proxy vẫn trả 502.
+- ~~Lỗi upstream (down, non-200) đều thành 500 chung ở route typed~~: đã thay bởi commit 20n (4xx giữ nguyên) và commit 24 (down thành 502, timeout thành 504); proxy vẫn trả 502.
 - (commit 15) `libs/httpclient.New(cfg)` tạo một `*http.Client` duy nhất cho bff: timeout 5s, dial 2s, pool 20 kết nối rảnh mỗi host, chỉnh bằng env. `Transport` được clone từ `http.DefaultTransport` để giữ proxy, HTTP/2, TLS timeout.
 - (commit 15) Reverse proxy dùng chung `client.Transport` (chung pool) nhưng KHÔNG dùng `Client.Timeout`, vì timeout tổng sẽ cắt response dạng stream.
 
@@ -261,3 +265,18 @@ Tạo và sửa invoice kiểm tra mỗi `productId` có tồn tại (chưa bị
   4. Không validate, lưu snapshot rồi bù lỗi sau (saga/compensation).
 - Invoice vốn đã lưu snapshot `name`/`unitPrice`/`vatRate` từng item, đúng với chứng từ tài chính (đổi giá product không đổi invoice cũ). Check tồn tại chỉ chặn id sai.
 - Hướng sau: chuyển luồng này sang saga (commit 52).
+
+## Commit 24: lỗi transport thành 502/504
+
+Trước commit này, bff gọi invoice mà invoice sập hoặc chậm thì route typed trả 500, còn route proxy trả 502. Giờ cả hai nhất quán: không kết nối được thành 502, timeout thành 504, message cố định (không lộ `dial tcp ...`). Upstream trả 5xx hợp lệ vẫn là 500.
+
+### Quyết định
+
+- Hai sentinel mới `apperr.ErrUnavailable` (502) và `apperr.ErrTimeout` (504); `filters.statusOf` map như các sentinel khác.
+- `httpclient.send` phân loại: `context.Canceled` kiểm tra trước (client tự ngắt, không phải lỗi upstream; `*url.Error` bọc nó nên nếu kiểm sau sẽ thành 502), rồi `net.Error.Timeout()`, còn lại là unavailable.
+- Message cố định `filters.UnavailableMessage`, `TimeoutMessage`, `TooLargeMessage` trong map `fixedMessages`; không log thêm ở filters vì `libs/httpclient/logging.go` đã log `outbound http call failed` một lần.
+- Giữ nguyên: upstream 5xx là 500; `checkProducts` ở invoice vẫn `%v` (product sập thì invoice 500); không relay `errors[]` của upstream.
+
+### So sánh NestJS
+
+Commit 5f45ccb: `tcpLogging.interceptor.ts` (`catchError`) ném lại mọi lỗi dưới dạng `RpcException({code, message})`, `all-exceptions.filter.ts` (`isRpcError`) chỉ tin `code` khi 400 <= code < 600, còn lại 500. Go đã có phần 4xx (`mapError`); phần lỗi transport không có bản tương đương trong NestJS (rơi xuống 500).

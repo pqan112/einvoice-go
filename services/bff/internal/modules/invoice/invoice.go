@@ -33,7 +33,7 @@ func New(target *url.URL, transport http.RoundTripper) *httputil.ReverseProxy {
 			// The body limit failed the copy mid-stream: that is the client's fault (413), not an upstream outage.
 			var tooLarge *http.MaxBytesError
 			if errors.As(err, &tooLarge) {
-				filters.Write(w, r, http.StatusRequestEntityTooLarge, "request body too large")
+				filters.Write(w, r, http.StatusRequestEntityTooLarge, filters.TooLargeMessage)
 				return
 			}
 			slog.Error("proxy error",
@@ -42,7 +42,7 @@ func New(target *url.URL, transport http.RoundTripper) *httputil.ReverseProxy {
 				"target", target.String(),
 				"error", err,
 			)
-			filters.Write(w, r, http.StatusBadGateway, "upstream service unavailable")
+			filters.Write(w, r, http.StatusBadGateway, filters.UnavailableMessage)
 		},
 	}
 }

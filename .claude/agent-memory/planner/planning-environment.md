@@ -22,3 +22,5 @@ metadata:
 - memorygraph: planner searches by topic tag (best effort, see `.claude/guides/memory-graph.md`); nothing was stored before 2026-12-13, so early searches return nothing.
 - Verified 2026-12-13: swagger-client 3.39 resolves a relative OpenAPI `servers` url against the spec URL (`buildOas3UrlWithContext`) and trims trailing "/". Check JS libs by curl of unpkg source (`unpkg.com/<pkg>@<ver>/es/...`).
 - `libs/invoiceapi.Client` is the HTTP client type: contract structs need other names (e.g. ClientInfo).
+- Roadmap titles can be stale vs what earlier commits already built (commit 24 "problem+json": envelope already mapped 404/400/409 in 20n/22). Diff the spec row against code first; RFC 9457 sec 4 says it does "not replace existing domain-specific formats".
+- Caveman output elision hides Bash output of `cat`/`sed`; use Read on exact files instead.

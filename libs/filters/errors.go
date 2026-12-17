@@ -23,8 +23,18 @@ import (
 const (
 	internalMessage   = "internal server error"
 	validationMessage = "validation failed"
-	tooLargeMessage   = "request body too large"
+	// TooLargeMessage, UnavailableMessage and TimeoutMessage are fixed texts: Go error text must not reach the client.
+	TooLargeMessage    = "request body too large"
+	UnavailableMessage = "upstream service unavailable"
+	TimeoutMessage     = "upstream service timeout"
 )
+
+// fixedMessages maps a status to its fixed client text (see the const block above).
+var fixedMessages = map[int]string{
+	http.StatusRequestEntityTooLarge: TooLargeMessage,
+	http.StatusBadGateway:            UnavailableMessage,
+	http.StatusGatewayTimeout:        TimeoutMessage,
+}
 
 // FieldError names one field that failed validation and the rule it broke (a short code, e.g. "required").
 // Message is a human text for the rule; only the huma path (bff) fills it, the Gin services leave it empty.
@@ -119,9 +129,8 @@ func writeError(c *gin.Context, err error) {
 		return
 	}
 
-	if status == http.StatusRequestEntityTooLarge {
-		// Fixed text: the Go error text (*http.MaxBytesError) must not reach the client.
-		Write(c.Writer, c.Request, status, tooLargeMessage)
+	if message, fixed := fixedMessages[status]; fixed {
+		Write(c.Writer, c.Request, status, message)
 		return
 	}
 
@@ -147,6 +156,10 @@ func statusOf(err error) int {
 		return http.StatusConflict
 	case errors.Is(err, apperr.ErrInvalid):
 		return http.StatusBadRequest
+	case errors.Is(err, apperr.ErrTimeout):
+		return http.StatusGatewayTimeout
+	case errors.Is(err, apperr.ErrUnavailable):
+		return http.StatusBadGateway
 	default:
 		return http.StatusInternalServerError
 	}
