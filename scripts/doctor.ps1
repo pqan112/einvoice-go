@@ -14,7 +14,7 @@ function Test-Tool($name, $hint) {
 Test-Tool go            'winget install GoLang.Go'
 Test-Tool make          'winget install ezwinports.make'
 Test-Tool golangci-lint 'winget install GolangCI.golangci-lint'
-Test-Tool docker        'install Docker Desktop and start it'
+Test-Tool podman        'install Podman (winget install RedHat.Podman) and run podman machine start'
 Test-Tool uv            'winget install astral-sh.uv'
 Test-Tool memorygraph   'install memorygraph and make sure it is on PATH (open a new terminal after installing)'
 Test-Tool claude        'see Claude Code install docs'

@@ -53,8 +53,8 @@ Kiểm tra đã cài hook: `git config --get core.hooksPath` phải in `.githook
 - Hook pre-commit xuất memorygraph ra `memorygraph-out/memories.json` (chỉ giữ tag `einvoice-go`) làm bản offline; lỗi chỉ cảnh báo.
 - Chi tiết quy tắc: `.claude/guides/memory-graph.md`.
 
-## Docker
+## Podman
 
-Docker Desktop. Hạ tầng (Mongo, Postgres, Kafka, Redis, Keycloak) nằm trong `docker-compose.provider.yml` (chạy bằng `make up`), thêm dần ở commit của từng tính năng.
+Podman (`winget install RedHat.Podman`, rồi `podman machine init` và `podman machine start` lần đầu). Makefile dùng `podman compose`. Volume cũ của Docker không mang sang Podman: dữ liệu Postgres/Mongo bắt đầu lại từ trống. Hạ tầng (Mongo, Postgres, Kafka, Redis, Keycloak) nằm trong `docker-compose.provider.yml` (chạy bằng `make up`), thêm dần ở commit của từng tính năng.
 
 Học Gin từ đầu và cài extension VS Code: [gin-from-scratch.md](gin-from-scratch.md).

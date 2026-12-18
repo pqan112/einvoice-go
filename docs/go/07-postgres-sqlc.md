@@ -9,6 +9,18 @@
 - **embed.FS**: kiểu của Go cho phép nhúng file vào binary lúc build (`//go:embed *.sql`). Binary tự mang theo migration, không cần file ngoài. `embed.FS` thỏa interface `fs.FS` mà goose đọc.
 - **Session locker**: khóa advisory của Postgres giữ suốt phiên. Hai replica cùng khởi động thì chỉ một bên chạy migration, bên kia chờ.
 - **pgtype.Text**: kiểu của pgx cho cột text có thể NULL: `{String, Valid}`. `Valid=false` nghĩa là NULL. Cột `description` nullable nên sqlc sinh kiểu này.
+- **Join table (bảng nối)**: bảng chỉ chứa các cặp khoá để biểu diễn quan hệ nhiều-nhiều (`role_permissions`: một role có nhiều permission và ngược lại).
+- **Foreign key (FK)**: cột `REFERENCES` bảng khác; Postgres từ chối giá trị không có ở bảng kia, nên không có dòng mồ côi.
+- **`ON DELETE CASCADE`**: xoá dòng cha thì các dòng con trỏ tới nó tự xoá (xoá role thì dòng nối của nó mất theo).
+- **Composite primary key**: khoá chính gồm nhiều cột `(role_id, permission_id)`; cặp giá trị phải duy nhất.
+- **`array_agg`**: hàm gom nhiều dòng thành một mảng; dùng với `GROUP BY`. `FILTER (WHERE ...)` chọn dòng nào được gom.
+- **initdb**: thư mục `/docker-entrypoint-initdb.d` của image Postgres; file `.sql` trong đó chỉ chạy khi volume trống (lần khởi tạo đầu).
+- **`\gexec`**: lệnh của psql (không phải SQL): chạy từng dòng kết quả của câu `SELECT` trước nó như một câu SQL.
+- **Reserved keyword**: từ SQL dành riêng (`user`, `table`...) không dùng được làm tên nếu không quote bằng dấu `"`.
+- **SQL injection**: kẻ tấn công đưa dữ liệu mà bị nối vào chuỗi SQL nên chạy như lệnh SQL.
+- **Parameterized query**: SQL và giá trị gửi riêng (`WHERE id = $1`); giá trị không bao giờ được parse như SQL.
+- **Least privilege**: mỗi tài khoản chỉ có quyền tối thiểu cần dùng (service chỉ là owner database của nó, không phải superuser).
+- **`%I` / `%L`**: trong `format()` của Postgres, `%I` quote một identifier (`"user"`), `%L` quote một literal chuỗi (`'abc'`).
 
 ## What I learned
 
@@ -108,6 +120,103 @@ SELECT * FROM products WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND deleted_at IS
 - **Vì sao không `IN (...)`**: `IN` cần số tham số cố định lúc sinh code, mà số id thay đổi theo request. Một tham số mảng với `ANY` giải quyết việc đó.
 - Id thiếu hoặc đã soft-delete (`deleted_at IS NOT NULL`) đơn giản không có trong kết quả; thứ tự không được đảm bảo (không có `ORDER BY`).
 
+## Commit 25: service Postgres thứ hai — database riêng, RBAC chuẩn hoá, seed bằng migration
+
+Service `user` (cổng 8083, `services/user`) có database riêng `user`, 3 bảng RBAC (`roles`, `permissions`, `role_permissions`) và API chỉ đọc nội bộ `GET /roles`, `GET /roles/:id`. Chưa có route ở bff (commit 26).
+
+### Mỗi service một database
+
+- goose giữ **một** bảng `goose_db_version` cho mỗi database. `product` đã ghi version 1 và 2 trong `einvoice`; nếu `user` dùng chung database, file `00001` của `user` bị coi là đã chạy và bị bỏ qua, không có lỗi nào. Vì vậy `user` có database riêng, cùng container Postgres.
+- Không dùng chung database + đổi tên bảng version: thêm cấu hình mà vẫn để hai service đọc bảng của nhau.
+
+### `user` là từ khoá SQL
+
+- `CREATE DATABASE user` là lỗi cú pháp. Trong SQL phải quote: `"user"`. Trong URL (`.../5432/user?...`) và `psql -d user` thì không phải SQL, không cần quote.
+- Bẫy khi học: `SELECT user` trả về **role hiện tại**, không phải database.
+
+### initdb, `\gexec`, `make db-init`
+
+File `docker/postgres/init/01-databases.sql` tạo role `user_svc` và database `user`. Nó được mount vào `/docker-entrypoint-initdb.d`, nhưng image Postgres chỉ chạy thư mục này khi volume **trống** (lần init đầu). Volume đã có dữ liệu thì không chạy lại, nên có `make db-init` chạy lại đúng file đó bằng `psql -f`. File phải idempotent (chạy nhiều lần không lỗi).
+
+`CREATE ROLE` và `CREATE DATABASE` không có `IF NOT EXISTS`, và `CREATE DATABASE` không chạy được trong `DO` block. Cách làm:
+
+```sql
+SELECT format('CREATE DATABASE %I OWNER %I', 'user', 'user_svc')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'user')
+\gexec
+```
+
+`SELECT` dựng câu lệnh (chỉ khi database chưa có), `\gexec` (lệnh của psql, không phải SQL) chạy từng dòng kết quả như một câu SQL. `format('%I')` quote identifier thành `"user"`.
+
+Podman: chuyển từ Docker sang Podman thì volume cũ không mang sang; volume Postgres mới là volume trống nên initdb tự chạy. Makefile dùng `podman compose`; thư mục `docker/` chỉ là tên đường dẫn.
+
+### Bảng nối, khoá ngoại, composite PK
+
+```sql
+CREATE TABLE role_permissions (
+    role_id       uuid NOT NULL REFERENCES roles (id) ON DELETE CASCADE,
+    permission_id uuid NOT NULL REFERENCES permissions (id) ON DELETE CASCADE,
+    PRIMARY KEY (role_id, permission_id)
+);
+CREATE INDEX role_permissions_permission_id_idx ON role_permissions (permission_id);
+```
+
+- Quan hệ nhiều-nhiều (một role có nhiều permission, một permission thuộc nhiều role) cần bảng nối. Mỗi dòng là một cặp.
+- Composite PK `(role_id, permission_id)` chặn cặp trùng và tự tạo index bắt đầu bằng `role_id`. Index thứ hai trên `permission_id` phục vụ tra ngược và `ON DELETE CASCADE` từ `permissions`.
+- FK (`REFERENCES`) bắt Postgres từ chối dòng trỏ vào role/permission không tồn tại. `ON DELETE CASCADE`: xoá role thì các dòng nối của nó tự xoá.
+- `name` có `UNIQUE` và `CHECK (name <> '')` để không có tên rỗng hay trùng.
+- Chọn bảng chuẩn hoá thay vì cột `text[]`: có FK toàn vẹn, và permission có dòng riêng cho authorizer về sau. Đánh đổi: nhiều bảng hơn, query phải JOIN.
+
+### Một query lấy role kèm permission
+
+```sql
+SELECT r.id, r.name, r.description, r.created_at, r.updated_at,
+       COALESCE(array_agg(p.name ORDER BY p.name) FILTER (WHERE p.name IS NOT NULL), '{}')::text[] AS permissions
+FROM roles r
+LEFT JOIN role_permissions rp ON rp.role_id = r.id
+LEFT JOIN permissions p ON p.id = rp.permission_id
+GROUP BY r.id
+ORDER BY r.name;
+```
+
+- `LEFT JOIN` giữ role không có permission nào (INNER JOIN sẽ làm role đó biến mất).
+- `array_agg(...)` gom nhiều dòng thành một mảng. Role không có permission cho một dòng `p.name = NULL`, nên `FILTER (WHERE p.name IS NOT NULL)` bỏ NULL đó; nếu không, kết quả là `{NULL}`.
+- `COALESCE(..., '{}')`: khi không còn dòng nào, `array_agg` trả NULL; đổi thành mảng rỗng.
+- `::text[]` cho sqlc một kiểu cụ thể. Thiếu cast, sqlc sinh `interface{}`; có cast, sqlc sinh `Permissions []string`.
+- `GROUP BY r.id` đủ vì `id` là khoá chính của `roles`, mọi cột khác của `r` phụ thuộc vào nó.
+- Một query cho cả list lẫn get, không bị N+1 (một query phụ cho mỗi role). Mapper vẫn đổi slice nil thành `[]string{}` để JSON không bao giờ là `null`.
+
+### Reference data là migration
+
+`00002_seed_roles.sql` chèn 21 permission và 2 role (`administrator` có cả 21, `accountant` có 6) bằng `INSERT ... ON CONFLICT DO NOTHING`, nối bằng tên (`SELECT r.id, p.id ... WHERE r.name = ...`) thay vì uuid cố định. Dữ liệu tham chiếu (cần để hệ thống chạy) nằm trong migration; không có seed demo. Down xoá 2 role (cascade xoá dòng nối) rồi xoá 21 permission theo tên.
+
+### Bảo mật SQL
+
+**SQL injection** là khi dữ liệu người dùng bị nối vào *chuỗi SQL*, nên Postgres hiểu nó là lệnh. Phòng bằng **parameterized query**: câu SQL (`WHERE id = $1`) và giá trị gửi riêng; Postgres không bao giờ parse giá trị như SQL.
+
+- sqlc sinh code gọi `pool.Query(ctx, sql, args...)`: giá trị đi qua `$n`, không bị nối chuỗi. Trong `services/` không có `fmt.Sprintf` hay `+` dựng SQL. Sort động dùng `CASE` (whitelist cột trong query), không đưa input vào text SQL.
+- Quy tắc: mọi **giá trị** đi qua `$n`; **identifier** (tên cột, bảng) chỉ lấy từ whitelist trong query hoặc `format('%I')` (identifier) / `format('%L')` (literal chuỗi) trong SQL init. Không bao giờ dựng SQL bằng `fmt.Sprintf` hay `+`.
+- `01-databases.sql` là chỗ SQL động duy nhất của commit này; mọi đầu vào là hằng số và được quote bằng `%I`/`%L`. `make db-init` chạy một file cố định, không nhận input.
+- **Least privilege** (quyền tối thiểu): `user` kết nối bằng role `user_svc` (`LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`), chỉ là owner của database `user`, và `REVOKE CONNECT ... FROM PUBLIC` nên role khác không vào được. Lộ `POSTGRES_URL` của `user` chỉ lộ database `user`, không lộ cả server. Mật khẩu trong file init là mật khẩu dev; môi trường thật dùng secret thật.
+- Cổng Postgres publish `127.0.0.1:5432:5432` (chỉ máy local), không phải mọi interface.
+- Lỗi DB: repo đổi `pgx.ErrNoRows` thành `apperr.ErrNotFound`; lỗi khác trả thông báo cố định (500), không bao giờ trả text của pgx. Không log `POSTGRES_URL` (có mật khẩu).
+- API `/roles` chưa có xác thực (nội bộ, chưa có route ở bff, cổng 8083 chỉ để service gọi). Authorizer ở commit sau phải đứng trước nó.
+- Chưa sửa (ghi ở `docs/PLAN.md`): `product` và `invoice` vẫn dùng superuser `postgres`; `sslmode=disable` chỉ cho local (môi trường thật dùng `verify-full`); mật khẩu trong `docker-compose.provider.yml` là giá trị dev.
+
+### ORM (TypeORM/Drizzle) và SQL-first (sqlc)
+
+| | ORM (TypeORM, Drizzle) | SQL-first (sqlc + goose) |
+| --- | --- | --- |
+| Bạn viết | Code TypeScript mô tả entity/schema và query bằng builder | SQL thật (schema, migration, query) |
+| SQL sinh ra | ORM sinh SQL lúc chạy từ code | Không sinh; SQL là nguồn |
+| Code sinh ra | Migration (diff schema), type | Code Go có kiểu từ SQL của bạn |
+| Join table, FK, `ON DELETE CASCADE`, composite PK | Khai báo bằng decorator/schema; Drizzle hỗ trợ, TypeORM cũng | Viết thẳng bằng SQL trong migration |
+| `array_agg`, `FILTER`, `\gexec`, `initdb` | Thường phải dùng raw SQL (escape hatch) | Viết thẳng, không cần escape hatch |
+| SQL injection | An toàn khi dùng builder tham số hoá; lỗi khi nối chuỗi trong raw SQL | An toàn khi dùng `$n`; lỗi khi nối chuỗi bằng `Sprintf` |
+| Đánh đổi | Ít SQL tay, nhưng SQL thật bị che; migration tự sinh vẫn cần đọc lại | Thấy rõ SQL, nhưng tự viết migration và query |
+
+Cả hai đều chỉ bị injection khi **nối chuỗi** hoặc dùng raw escape hatch sai; việc viết SQL tay không tự gây ra lỗi này. Drizzle cũng hỗ trợ join table, FK, cascade và composite PK, nên lý do chọn sqlc ở dự án này là nhìn rõ SQL và Go không có ORM chuẩn, không phải vì ORM thiếu tính năng. Dự án giữ sqlc + goose (`.claude/guides/stack.md`: không dùng ORM).
+
 ## Common mistakes
 
 - Postgres 18: mount volume ở `/var/lib/postgresql`, không phải `/var/lib/postgresql/data` (đường dẫn cũ không giữ dữ liệu).
@@ -130,9 +239,20 @@ SELECT * FROM products WHERE id = ANY(sqlc.arg('ids')::uuid[]) AND deleted_at IS
 - `db.Close()` của adapter không đóng pool.
 - Code trong `internal/db` là sinh tự động, sửa SQL rồi chạy `make sqlc`.
 - Cột nullable thành `pgtype.Text`, trừ khi override.
+- (commit 25) Mỗi service một database (goose một bảng version mỗi DB); `user` phải quote; initdb chỉ chạy trên volume trống; mọi giá trị qua `$n`, identifier qua whitelist hoặc `%I`.
 
 ## Exercises
 
 1. Thêm migration `00002` thêm cột `is_active boolean NOT NULL DEFAULT true`, chạy `make run-product`, kiểm tra bằng `make psql` và `\d products`.
 2. Thêm query `ListProducts :many`, chạy `make sqlc`, đọc hàm sinh ra.
 3. Đổi `POSTGRES_URL` sai mật khẩu, xem log lỗi có lộ mật khẩu không.
+
+## Hỏi đáp (commit 25)
+
+### Q: `sqlc.yaml` là gì, sao service trước cũng có? (câu hỏi của bạn trong buổi học)
+
+Cấu hình cho sqlc: `schema` đọc migration goose, `queries` đọc file `.sql`, `out` là thư mục code sinh ra (`internal/db`, không sửa tay). Mỗi service Postgres có một file riêng (`services/product/sqlc.yaml`, `services/user/sqlc.yaml`) vì migration, query và output khác nhau. `make sqlc` chạy cả hai.
+
+### Q: Gin có bắt buộc dùng sqlc không? pgx hay sqlc dễ đọc hơn? (câu hỏi của bạn trong buổi học)
+
+Không. Gin chỉ lo HTTP, không có lớp DB (Echo, Fiber, chi cũng vậy). sqlc sinh code gọi pgx, nên không phải hai lựa chọn thay nhau: pgx thuần phải tự viết chuỗi SQL và `Scan` từng cột (sai cột lỗi lúc chạy), sqlc để chỗ gọi chỉ còn `q.GetRole(ctx, id)` và báo sai lúc `make sqlc`. Tra ngày 2026-12-18: GORM ~40k sao (đông nhất nhưng che SQL; `Order`/`Raw`/`Select` với input người dùng bị injection theo gorm.io/docs/security.html), sqlc ~18.6k, sqlx ~17.8k, ent ~17.3k, pgx ~14.6k. Go Developer Survey 2025 không có dữ liệu ORM. Chốt: giữ sqlc + pgx + goose; bản NestJS dùng TypeORM.

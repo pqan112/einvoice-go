@@ -14,7 +14,7 @@ Applies in `services/`, `libs/`, `proto/`, `docker/`, and when planning or teach
 Client ──HTTP──► bff (Gin; httputil.ReverseProxy, auth, rate limit)
                   │ typed HTTP client (net/http)      │ gRPC
                   ▼                                   ▼
-        invoice / product / user-access        authorizer, user-access
+        invoice / product / user               authorizer, user
            │                    │
            │ Mongo              │ Postgres
            │
@@ -51,7 +51,8 @@ Why not:
 
 - Each service owns its database and schema code; nothing outside it touches them.
 - **MongoDB** (invoice): no migration tool. The feature repository owns the collection name, the document struct (`bson` tags) and an idempotent `EnsureIndexes(ctx)` run once at startup; an index conflict fails startup. Timestamps `createdAt`/`updatedAt` are set by the repository. No `$jsonSchema` validators: validate at the HTTP edge. Data migrations (backfill, rename) only when needed, in a hand-rolled `migrations` collection.
-- **PostgreSQL** (product, user-access): goose SQL files in `services/<svc>/db/migrations/`, sqlc queries in `services/<svc>/db/queries/`, `services/<svc>/sqlc.yaml`, generated code in `services/<svc>/internal/db/` (never edited). Reference data as a migration; no demo seed.
+- **PostgreSQL** (product, user): one database per service in the same Postgres container (goose keeps one `goose_db_version` table per database, so a shared database would skip the second service's `00001`). Databases beyond the default are created by `docker/postgres/init/01-databases.sql` (`make db-init` for an existing volume); `user` is a reserved SQL word, quote it in SQL. goose SQL files in `services/<svc>/db/migrations/`, sqlc queries in `services/<svc>/db/queries/`, `services/<svc>/sqlc.yaml`, generated code in `services/<svc>/internal/db/` (never edited). Reference data as a migration; no demo seed.
+- SQL safety: every value goes through a sqlc/pgx parameter (`$n`); never build SQL with `fmt.Sprintf` or `+`. Identifiers (sort column) come only from a whitelist (`CASE` in the query) or `format('%I')` in init SQL. New Postgres services connect with their own least-privilege role (NOSUPERUSER, owner of its database only), not `postgres`; `product` still uses `postgres` (tracked in `docs/PLAN.md`). Postgres port is published on `127.0.0.1` only.
 - Connection setup is shared in `libs/` (`libs/mongodb`, later `libs/postgres`); the client is created at startup and passed by constructor from `main.go`, which also closes it on shutdown.
 
 ## Rules

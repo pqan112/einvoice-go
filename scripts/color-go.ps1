@@ -27,6 +27,9 @@ process {
         elseif ($line -match "service=invoice") {
             Write-Host $line -ForegroundColor Green
         }
+        elseif ($line -match "service=user") {
+            Write-Host $line -ForegroundColor Yellow
+        }
         else {
             Write-Host $line -ForegroundColor White
         }

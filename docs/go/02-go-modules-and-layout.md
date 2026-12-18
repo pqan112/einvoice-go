@@ -145,7 +145,7 @@ go.mod                 module github.com/pqan/einvoice (commit 03)
 libs/                  code dùng chung (config, httpx, logx, problem, httpclient, ...)
 proto/                 hợp đồng gRPC (.proto, buf)
 services/
-  bff/ invoice/ product/ user-access/ authorizer/ pdf-generator/ media/ mail/
+  bff/ invoice/ product/ user/ authorizer/ pdf-generator/ media/ mail/
     cmd/<name>/main.go     package main, chỉ nối dây
     internal/<feature>/    handler, service, repository, dto
 docker/                compose + cấu hình hạ tầng
@@ -624,7 +624,7 @@ Bài tập:
 - `libs/` có hai người dùng: `libs/health` (invoice + bff) và `libs/config` (invoice + bff). Đây đúng quy tắc "vào `libs/` khi có 2+ service dùng".
 - `internal/` vẫn giữ ranh giới: bff không import được `services/invoice/internal/...`; hai service chỉ chung nhau qua `libs/`.
 - Hai package cùng tên `config` (`libs/config` và `services/<svc>/internal/config`) nên import bằng alias `sharedconfig`.
-- Cổng dự kiến: bff 8080, invoice 8081, product 8082, user-access 8083, authorizer 8084, pdf-generator 8085, media 8086, mail 8087 (chỉ ghi trong docs, chưa tạo).
+- Cổng dự kiến: bff 8080, invoice 8081, product 8082, user 8083, authorizer 8084, pdf-generator 8085, media 8086, mail 8087 (chỉ ghi trong docs, chưa tạo).
 - Chỉ thêm bff; sáu service rỗng khác bị bỏ (NestJS d7e7816 cũng chỉ có bff).
 
 ### Q: `internal/` để làm gì? Có cần không? Bỏ đi thì sao? (câu hỏi của bạn trong buổi học, commit 18a)

@@ -24,3 +24,5 @@ metadata:
 
 **Why:** researcher answers from release notes can disagree with the real binary.
 **How to apply:** for any go-command behaviour a plan depends on, run it in the scratchpad and trust the output over [[researcher]] text. Check `golangci-lint --version` before putting it in "Done when".
+
+- Postgres per service (25): goose version table is per DB; second service in shared `einvoice` DB would skip its 00001. Use own DB (named `user` -- reserved keyword, quote via format(%I)) + idempotent initdb SQL (`\gexec`) + `make db-init` for existing volumes. Postgres 18 image, ids `uuidv7()`.

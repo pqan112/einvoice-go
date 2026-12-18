@@ -12,7 +12,7 @@ Flow: invoice in MongoDB (`CREATED → SENT → PAID`) → PDF (html/template + 
 make help      # list every target; use make for anything project-related
 make check     # go build + go vet + golangci-lint run
 make dev       # invoice with hot reload (air)
-make up        # docker compose up -d (Mongo, Postgres, Kafka, Redis, Keycloak, ...)
+make up        # podman compose up -d (Mongo, Postgres, Kafka, Redis, Keycloak, ...)
 make kill      # stop service processes on ports 8080/8081
 ```
 
