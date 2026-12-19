@@ -11,7 +11,7 @@ paths:
 Applies when reading or editing Go, proto or SQL files.
 
 - Read the `code-simplifier` skill before writing or refactoring; run its checklist on your own diff before you report done (also on the light path). Follow the neighbors' structure; no new abstraction or layer without a need.
-- No unit tests before commit 53.
+- No unit tests and no test dependencies before commit 53.
 - Standard library first; the web layer is Gin. A new dependency needs a reason in the commit-start plan; none for a few lines.
 - Accept interfaces, return structs. Define a small interface (1–3 methods) in the package that uses it; none "for later" or with one implementation unless a boundary needs it.
 - Dependency injection by constructor, wired by hand (no DI framework; `samber/do/v2` tried in commit 20c and dropped). Every type has a plain constructor taking its dependencies as parameters. Wire in one place per service (`main.go` or `internal/app`). No globals (except the slog default logger), no `init()` for wiring.

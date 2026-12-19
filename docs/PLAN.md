@@ -11,7 +11,7 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 - **Podman (chốt khi lập commit 25):** máy đã chuyển từ Docker sang Podman; Makefile/docs đổi `docker compose` thành `podman compose` trong commit 25. Người dùng tự chạy `podman machine start` và kiểm tra provider của `podman compose`.
 
-- **Bảo mật Postgres (chốt khi lập commit 25):** `product` (và các service Postgres khác) vẫn dùng superuser `postgres`; sau commit 25 chuyển sang role riêng giống `user_svc` (NOSUPERUSER, owner DB của mình). `sslmode=disable` chỉ dùng local; production dùng `verify-full` và secret ngoài compose.
+- **Bảo mật Postgres (chốt khi lập commit 25):** `product` vẫn dùng superuser `postgres` và DB `einvoice`; commit **25a** chuyển sang DB `product` + tài khoản `product_app` (NOSUPERUSER, owner DB của mình), giống `user_app`. Giữ một container Postgres chung trong `docker-compose.provider.yml`; Dockerfile và compose từng service làm ở commit 60/62. `sslmode=disable` chỉ dùng local; production dùng `verify-full` và secret ngoài compose.
 
 - **Hướng dài hạn (chốt 2026-12-15):** 22a dùng sync + batch endpoint để tránh N call; sau này chuyển phần validate/đặt hàng sang saga (commit 52).
 
@@ -40,7 +40,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Nhật ký
 
-- 2026-12-18 — **Commit 25:** service `services/user` (cổng 8083, DB riêng `user`, role Postgres `user_svc` least privilege); 3 bảng `roles`/`permissions`/`role_permissions`, seed bằng migration (administrator 21, accountant 6); `GET /roles`, `GET /roles/:id` nội bộ, DTO `libs/userapi`; init DB bằng `docker/postgres/init` + `make db-init`; Postgres bind `127.0.0.1`; Docker → Podman. Giữ sqlc (không ORM). `make check` xanh, chưa chạy live. Lesson 25.
+- 2026-12-18 — **Commit 25:** service `services/user` (cổng 8083, DB riêng `user`, role Postgres `user_app` least privilege); 3 bảng `roles`/`permissions`/`role_permissions`, seed bằng migration (administrator 21, accountant 6); `GET /roles`, `GET /roles/:id` nội bộ, DTO `libs/userapi`; init DB bằng `docker/postgres/init` + `make db-init`; Postgres bind `127.0.0.1`; Docker → Podman. Giữ sqlc (không ORM). `make check` xanh, chưa chạy live. Lesson 25.
 - 2026-12-18 — **Commit 24:** typed client map lỗi transport: timeout → `apperr.ErrTimeout` (504), lỗi kết nối → `apperr.ErrUnavailable` (502), message cố định, giữ envelope (không dùng problem+json, RFC 9457 mục 4). Map 4xx đã có từ 20n/22. Upstream 5xx vẫn 500, `checkProducts` giữ nguyên. `make check` xanh, chưa chạy live. Lesson 24.
 - 2026-12-15 — **Commit 23:** dọn nhất quán: invoice `Edit` → `Update` ở mọi nơi (kể cả operationId/schema Swagger bff), gom const `middlewares.MaxBodyBytes`, `openapi.DocsPath`, `invoicemodule.InvoicesPath`, `defaultSortKey`, đưa invoice giống product, sửa comment sai. Bỏ qua: server/shutdown lặp ở 3 `main.go`, đổi thứ tự method. Reviewer PASS ngay vòng đầu. `make check` xanh, chưa chạy live. Lesson 23.
 - 2026-12-15 — **Commit 22b:** skill `microservice-best-practice` (whitelist nguồn, gọi `go-researcher`, format Pattern/Rule/Source/Here/Trade-off, không nguồn thì "no source"); thêm một dòng vào `go-researcher.md` và `planner.md`. Light path, chỉ tooling. `make check` xanh, chưa thử skill thật. Lesson 22b.
@@ -79,7 +79,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Review list
 
-- Commit 25: chưa chạy live (bạn tự chạy, các bước ở mục Quan sát lesson 25). Chưa kiểm: `\gexec` + `format('%I'/'%L')` trong `01-databases.sql`, `user_svc` tạo bảng được bằng goose, mount `/docker-entrypoint-initdb.d` trên Podman WSL, `podman compose` dùng provider nào. `.claude/agent-memory/planner/*` bị sửa (planner tự ghi nhớ).
+- Commit 25: chưa chạy live (bạn tự chạy, các bước ở mục Quan sát lesson 25). Chưa kiểm: `\gexec` + `format('%I'/'%L')` trong `01-databases.sql`, `user_app` tạo bảng được bằng goose, mount `/docker-entrypoint-initdb.d` trên Podman WSL, `podman compose` dùng provider nào. `.claude/agent-memory/planner/*` bị sửa (planner tự ghi nhớ).
 
 - Commit 24: chưa chạy live. Invoice dừng → `GET /api/invoices/<24-hex>` 502; `INVOICE_URL=http://10.255.255.1:8080` → 504 sau ~2s; mỗi lần chỉ một dòng log `outbound http call failed`; id lạ vẫn 404; route proxy khi invoice dừng vẫn 502.
 

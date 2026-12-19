@@ -11,7 +11,7 @@ graphify and memorygraph speed work up; neither is required. If one is missing, 
 
 ## Timeouts
 
-Race each call against its timeout; never `await` it bare.
+Each call below has a time limit. When it runs out, stop waiting, use the fallback and go on. Do not retry.
 
 | Call | Timeout | Fallback |
 | --- | --- | --- |
@@ -23,4 +23,4 @@ The pre-commit hook's graphify update and memorygraph export only warn on failur
 
 ## graphify
 
-Graph in `graphify-out/` (git-ignored), binary `.venv/Scripts/graphify`, syntax in skill `graphify`. `graphify update .` runs only in `commit-finish` (before writing docs, so they see the final code) and in the pre-commit hook.
+Graph in `graphify-out/` (git-ignored), binary `.venv/Scripts/graphify`, syntax in skill `graphify`. When `graphify update .` may run: see `CLAUDE.md`.

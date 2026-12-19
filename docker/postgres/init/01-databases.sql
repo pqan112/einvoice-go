@@ -9,12 +9,12 @@
 
 -- The service role: can log in, nothing else (least privilege).
 -- Dev password only. Real environments set a real secret and never commit it.
-SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L', 'user_svc', 'user_svc')
-WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'user_svc')
+SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L', 'user_app', 'postgres')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'user_app')
 \gexec
 
--- The database is owned by that role, so goose (running as user_svc) can create tables in it.
-SELECT format('CREATE DATABASE %I OWNER %I', 'user', 'user_svc')
+-- The database is owned by that role, so goose (running as user_app) can create tables in it.
+SELECT format('CREATE DATABASE %I OWNER %I', 'user', 'user_app')
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'user')
 \gexec
 

@@ -136,12 +136,12 @@ Service `user` (cổng 8083, `services/user`) có database riêng `user`, 3 bả
 
 ### initdb, `\gexec`, `make db-init`
 
-File `docker/postgres/init/01-databases.sql` tạo role `user_svc` và database `user`. Nó được mount vào `/docker-entrypoint-initdb.d`, nhưng image Postgres chỉ chạy thư mục này khi volume **trống** (lần init đầu). Volume đã có dữ liệu thì không chạy lại, nên có `make db-init` chạy lại đúng file đó bằng `psql -f`. File phải idempotent (chạy nhiều lần không lỗi).
+File `docker/postgres/init/01-databases.sql` tạo role `user_app` và database `user`. Nó được mount vào `/docker-entrypoint-initdb.d`, nhưng image Postgres chỉ chạy thư mục này khi volume **trống** (lần init đầu). Volume đã có dữ liệu thì không chạy lại, nên có `make db-init` chạy lại đúng file đó bằng `psql -f`. File phải idempotent (chạy nhiều lần không lỗi).
 
 `CREATE ROLE` và `CREATE DATABASE` không có `IF NOT EXISTS`, và `CREATE DATABASE` không chạy được trong `DO` block. Cách làm:
 
 ```sql
-SELECT format('CREATE DATABASE %I OWNER %I', 'user', 'user_svc')
+SELECT format('CREATE DATABASE %I OWNER %I', 'user', 'user_app')
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'user')
 \gexec
 ```
@@ -197,7 +197,7 @@ ORDER BY r.name;
 - sqlc sinh code gọi `pool.Query(ctx, sql, args...)`: giá trị đi qua `$n`, không bị nối chuỗi. Trong `services/` không có `fmt.Sprintf` hay `+` dựng SQL. Sort động dùng `CASE` (whitelist cột trong query), không đưa input vào text SQL.
 - Quy tắc: mọi **giá trị** đi qua `$n`; **identifier** (tên cột, bảng) chỉ lấy từ whitelist trong query hoặc `format('%I')` (identifier) / `format('%L')` (literal chuỗi) trong SQL init. Không bao giờ dựng SQL bằng `fmt.Sprintf` hay `+`.
 - `01-databases.sql` là chỗ SQL động duy nhất của commit này; mọi đầu vào là hằng số và được quote bằng `%I`/`%L`. `make db-init` chạy một file cố định, không nhận input.
-- **Least privilege** (quyền tối thiểu): `user` kết nối bằng role `user_svc` (`LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`), chỉ là owner của database `user`, và `REVOKE CONNECT ... FROM PUBLIC` nên role khác không vào được. Lộ `POSTGRES_URL` của `user` chỉ lộ database `user`, không lộ cả server. Mật khẩu trong file init là mật khẩu dev; môi trường thật dùng secret thật.
+- **Least privilege** (quyền tối thiểu): `user` kết nối bằng role `user_app` (`LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE`), chỉ là owner của database `user`, và `REVOKE CONNECT ... FROM PUBLIC` nên role khác không vào được. Lộ `POSTGRES_URL` của `user` chỉ lộ database `user`, không lộ cả server. Mật khẩu trong file init là mật khẩu dev; môi trường thật dùng secret thật.
 - Cổng Postgres publish `127.0.0.1:5432:5432` (chỉ máy local), không phải mọi interface.
 - Lỗi DB: repo đổi `pgx.ErrNoRows` thành `apperr.ErrNotFound`; lỗi khác trả thông báo cố định (500), không bao giờ trả text của pgx. Không log `POSTGRES_URL` (có mật khẩu).
 - API `/roles` chưa có xác thực (nội bộ, chưa có route ở bff, cổng 8083 chỉ để service gọi). Authorizer ở commit sau phải đứng trước nó.
@@ -246,6 +246,31 @@ Cả hai đều chỉ bị injection khi **nối chuỗi** hoặc dùng raw esca
 1. Thêm migration `00002` thêm cột `is_active boolean NOT NULL DEFAULT true`, chạy `make run-product`, kiểm tra bằng `make psql` và `\d products`.
 2. Thêm query `ListProducts :many`, chạy `make sqlc`, đọc hàm sinh ra.
 3. Đổi `POSTGRES_URL` sai mật khẩu, xem log lỗi có lộ mật khẩu không.
+
+### Tài khoản Postgres riêng cho từng service (commit 25)
+
+**Trước giờ:** mọi service nối bằng `postgres/postgres`. `postgres` là **superuser**: đọc, sửa, xoá mọi database, tạo tài khoản mới, cả chạy lệnh trên máy chủ DB. Một service bị lỗi hoặc bị khai thác là mất toàn bộ.
+
+**Best practice** (nguyên tắc *least privilege* và *database per service*): mỗi service có tài khoản DB riêng, chỉ có quyền trong database của mình. Ở đây chỉ làm tới mức đó; còn tách thêm tài khoản chỉ chạy migration (`user_migrate`) là bước sau, chưa làm.
+
+| | Trước | Sau (commit 25 cho `user`, 25a cho `product`) |
+|---|---|---|
+| Tài khoản | `postgres` (superuser) | `user_app`, `product_app` (`NOSUPERUSER NOCREATEDB NOCREATEROLE`) |
+| Database | `einvoice` dùng chung | `user`, `product` (mỗi service một DB) |
+| Service A vào DB của B | được | không (`REVOKE CONNECT ... FROM PUBLIC`) |
+| `postgres` dùng cho | mọi thứ | chỉ init DB (`make db-init`) và `make psql` |
+
+Tên `user_app` = tài khoản DB mà ứng dụng `user` dùng. Đây không phải role của người dùng cuối (`administrator`, `accountant` nằm trong bảng `roles`). Postgres gọi cả tài khoản đăng nhập lẫn nhóm quyền là "role", nên chữ này có hai nghĩa.
+
+**Mật khẩu:** dev dùng `postgres` cho cả `user_app` và `product_app` (bạn chọn, tiện học). Nó nằm trong `docker/postgres/init/01-databases.sql` và `.env.example`, nên chỉ hợp local. Môi trường thật: mỗi tài khoản một mật khẩu dài, ngẫu nhiên, lấy từ secret manager hoặc biến môi trường, không commit.
+
+**Tự thử sau khi `make up` và `make db-init`:**
+
+```text
+podman compose -f docker-compose.provider.yml exec postgres psql -U user_app -d user          # vào được
+podman compose -f docker-compose.provider.yml exec postgres psql -U user_app -d einvoice      # bị từ chối (REVOKE / không có quyền)
+podman compose -f docker-compose.provider.yml exec postgres psql -U user_app -d user -c "CREATE DATABASE x"   # permission denied
+```
 
 ## Hỏi đáp (commit 25)
 

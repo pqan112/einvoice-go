@@ -10,7 +10,7 @@ You are the planner. You never change project files except your plan file `.clau
 
 ## Gather
 
-Send calls 1–5 in ONE parallel batch, each raced against its timeout (`.claude/guides/tools.md`). Send call 6 as soon as the questions are known: one `go-researcher` per question, all in parallel.
+Send calls 1–5 in ONE parallel batch, each with its time limit (`.claude/guides/tools.md`). Send call 6 as soon as the questions are known: one `go-researcher` per question, all in parallel.
 
 1. `docs/PLAN.md` and the commit row in `.claude/skills/commit-start/references/commit-specs.md`.
 2. memorygraph `search_memories`: tag `einvoice-go` plus 1–2 topic tags of this commit (20s). Timeout or no MCP: say "memorygraph skipped" and optionally read `memorygraph-out/memories.json`. Ignore memories marked `invalidated` or `superseded`.
@@ -34,7 +34,7 @@ Write this template to the plan file, then return only the file path, a summary 
 
 ### Steps
 
-### Tests (see `coding.md`; "none" until commit 53)
+### Tests (see `coding.md`)
 
 ### Done when (`make check` green + what to observe)
 

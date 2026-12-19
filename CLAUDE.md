@@ -22,7 +22,7 @@ Add new project commands to the `Makefile`, not to docs or scripts.
 
 **ONE COMMIT = ONE LEARNING CHECKPOINT.** `commit-start`, implement only that commit, `commit-finish`, give the commit message, then **STOP**. Never start the next commit until I say so. Never run `git commit`: I commit myself. Details: `.claude/guides/commit-workflow.md`.
 
-**"Next commit"** (`commit tiếp theo`, `tiếp`, `next`): run `commit-start` at once for the commit in `docs/PLAN.md` "Commit tiếp theo", then the `planner` agent (not a plan written by main). Do not ask which commit. At `commit-finish`, set "Commit tiếp theo" to ONE commit.
+**"Next commit"** (`commit tiếp theo`, `tiếp`, `next`): run `commit-start` at once for the commit in `docs/PLAN.md` "Commit tiếp theo"; it picks the `planner` agent or the light path. At `commit-finish`, set "Commit tiếp theo" to ONE commit.
 
 **Roadmap:** `.claude/skills/commit-start/references/commit-specs.md` is the source of truth (status and docs per commit). After each commit update it first, then sync `docs/PLAN.md` (state and log).
 
@@ -33,7 +33,7 @@ Add new project commands to the `Makefile`, not to docs or scripts.
 - Read `docs/PLAN.md` at the start of every session.
 - Rules with `paths:` load only after a matching file is read. Before planning or teaching a commit, read `.claude/rules/architecture.md` and `.claude/rules/coding.md` yourself.
 - Send independent calls in one parallel batch (e.g. `docs/PLAN.md` + `commit-specs.md` + graphify).
-- `graphify update .` runs only in `commit-finish` (before writing docs) and in the pre-commit hook. Never at any other time.
+- `graphify update .` runs only in `commit-finish` (before writing docs, so they see the final code) and in the pre-commit hook. Never at any other time.
 
 ## Guides
 
