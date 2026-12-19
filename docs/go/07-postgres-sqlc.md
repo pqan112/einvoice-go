@@ -21,6 +21,10 @@
 - **Parameterized query**: SQL và giá trị gửi riêng (`WHERE id = $1`); giá trị không bao giờ được parse như SQL.
 - **Least privilege**: mỗi tài khoản chỉ có quyền tối thiểu cần dùng (service chỉ là owner database của nó, không phải superuser).
 - **`%I` / `%L`**: trong `format()` của Postgres, `%I` quote một identifier (`"user"`), `%L` quote một literal chuỗi (`'abc'`).
+- **Transaction (giao dịch)**: nhóm nhiều câu SQL chạy như một khối: hoặc tất cả được lưu (commit), hoặc không câu nào (rollback). Tạo user rồi gán role là hai bước, lỗi ở bước hai không được để lại user nửa vời.
+- **Rollback**: huỷ mọi thay đổi của transaction đang chạy. `pgx.BeginFunc` tự rollback khi hàm bên trong trả `error`, tự commit khi trả `nil`.
+- **Foreign key violation (`23503`)**: mã lỗi Postgres khi chèn giá trị trỏ tới dòng không tồn tại (role id lạ trong `user_roles`). Map thành 400 `unknown role id`.
+- **Expression index**: index trên một biểu thức, không phải cột thô. `UNIQUE INDEX ON users (lower(email))` coi `A@x.com` và `a@x.com` là một email.
 
 ## What I learned
 
@@ -282,3 +286,29 @@ Cấu hình cho sqlc: `schema` đọc migration goose, `queries` đọc file `.s
 ### Q: Gin có bắt buộc dùng sqlc không? pgx hay sqlc dễ đọc hơn? (câu hỏi của bạn trong buổi học)
 
 Không. Gin chỉ lo HTTP, không có lớp DB (Echo, Fiber, chi cũng vậy). sqlc sinh code gọi pgx, nên không phải hai lựa chọn thay nhau: pgx thuần phải tự viết chuỗi SQL và `Scan` từng cột (sai cột lỗi lúc chạy), sqlc để chỗ gọi chỉ còn `q.GetRole(ctx, id)` và báo sai lúc `make sqlc`. Tra ngày 2026-12-18: GORM ~40k sao (đông nhất nhưng che SQL; `Order`/`Raw`/`Select` với input người dùng bị injection theo gorm.io/docs/security.html), sqlc ~18.6k, sqlx ~17.8k, ent ~17.3k, pgx ~14.6k. Go Developer Survey 2025 không có dữ liệu ORM. Chốt: giữ sqlc + pgx + goose; bản NestJS dùng TypeORM.
+
+## Commit 26: API user — transaction, role id, email duy nhất
+
+Service `user` thêm 3 route: `POST /users`, `GET /users/:id`, `GET /users` (phân trang như product). bff có `/api/users` gọi qua `libs/userapi.Client`. Bản NestJS (d7b06d7) chỉ có create; get và list thêm để quan sát kết quả.
+
+**Không có password.** NestJS nhận `password` rồi bỏ đi; mật khẩu thật nằm ở Keycloak (commit 27). Một trường không làm gì chỉ gây hiểu nhầm, nên request không có `password`. bff (huma) từ chối thuộc tính lạ, nên gửi `password` qua bff là 400.
+
+**Hai bảng** (`00003_create_users.sql`): `users` (tên bảng số nhiều vì `user` là từ khoá) và `user_roles` (bảng nối, giống `role_permissions`). `roles` trên wire là danh sách role id, `[]` khi chưa có role.
+
+**Email duy nhất, không phân biệt hoa thường:** `CREATE UNIQUE INDEX ... ON users (lower(email))`. Chèn trùng thì Postgres trả `23505`, repo map thành 409. Không "kiểm tra tồn tại rồi mới chèn" (hai request cùng lúc vẫn lọt qua giữa hai bước).
+
+**Tạo user = một transaction** (`repo.go`):
+
+```go
+err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+    txQueries := r.queries.WithTx(tx) // Queries chạy trên transaction, không phải pool
+    // CreateUser, AddUserRoles, GetUser ...
+    return nil // nil = commit, error = rollback
+})
+```
+
+Role id không tồn tại làm `AddUserRoles` vi phạm khoá ngoại (`23503`): transaction rollback, bảng `users` không có dòng mới, trả 400. Map lỗi pg làm sau `BeginFunc` vì `errors.As` nhìn xuyên qua các lớp `%w`.
+
+**Một query lấy user kèm role:** `COALESCE(array_agg(ur.role_id ...) FILTER (WHERE ur.role_id IS NOT NULL), '{}')::uuid[]`. Phải có `::uuid[]` nếu không sqlc sinh `interface{}`. Cách này giống `role.sql`, không bị N+1.
+
+**Tự thử** (sau `make up`, `make run-all`): lấy role id bằng `GET :8083/roles`, rồi `POST :8080/api/users` với `roles` có id đó (201); gửi lại email viết hoa khác (409); role uuid lạ (400, `SELECT count(*) FROM users` không tăng).

@@ -28,3 +28,17 @@ type RolePermission struct {
 	RoleID       uuid.UUID
 	PermissionID uuid.UUID
 }
+
+type User struct {
+	ID        uuid.UUID
+	FirstName string
+	LastName  string
+	Email     string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type UserRole struct {
+	UserID uuid.UUID
+	RoleID uuid.UUID
+}

@@ -1,4 +1,4 @@
-// Package userapi holds the shared DTOs of the user service. The typed HTTP client comes with its first caller.
+// Package userapi is the typed client and shared DTOs for the user service.
 package userapi
 
 import "time"
@@ -13,7 +13,7 @@ type Role struct {
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
-// IDParam is the path parameter :id of /roles/{id}. A Postgres id is a uuid.
+// IDParam is the path parameter :id of /roles/{id} and /users/{id}. A Postgres id is a uuid.
 type IDParam struct {
 	ID string `uri:"id" binding:"required,uuid" path:"id" format:"uuid"`
 }

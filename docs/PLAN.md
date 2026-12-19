@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (25a xong, chờ commit).
-- **Commit tiếp theo:** 26 (user management API); 20p hoãn tới khi có Kafka.
+- **Commit đang làm:** chưa có (26 xong, chờ commit).
+- **Commit tiếp theo:** 27 (authorizer + Keycloak; người dùng đang cân nhắc IdP khác, chốt trước khi làm); 20p hoãn tới khi có Kafka.
 
 ## Việc cần làm ở commit sau
 
@@ -40,6 +40,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Nhật ký
 
+- 2026-12-19 — **Commit 26:** user API trong `services/user` (`users`, `user_roles`, goose 00003): create trong một transaction (`pgx.BeginFunc` + `WithTx`), get, list (listquery); email unique `lower(email)` → 409, role lạ → 400; roles = role id, chưa password (commit 27); bff `/api/users` + `libs/userapi` client + `USER_URL`. `make check` xanh, chưa chạy live. Lesson 26.
 - 2026-12-19 — **Commit 25a:** `product` chuyển sang DB `product` + role `product_app` (NOSUPERUSER, owner DB của mình, `REVOKE CONNECT FROM PUBLIC`), thêm vào `docker/postgres/init/01-databases.sql`; đổi `POSTGRES_URL` ở `.env.example`/`.env`. Không đổi code Go. Light path. `make check` xanh, chưa chạy live (bạn tự chạy `make db-init` hai lần, `make run-product`). Dữ liệu cũ trong `einvoice` không sang. Lesson 25a.
 - 2026-12-18 — **Commit 25:** service `services/user` (cổng 8083, DB riêng `user`, role Postgres `user_app` least privilege); 3 bảng `roles`/`permissions`/`role_permissions`, seed bằng migration (administrator 21, accountant 6); `GET /roles`, `GET /roles/:id` nội bộ, DTO `libs/userapi`; init DB bằng `docker/postgres/init` + `make db-init`; Postgres bind `127.0.0.1`; Docker → Podman. Giữ sqlc (không ORM). `make check` xanh, chưa chạy live. Lesson 25.
 - 2026-12-18 — **Commit 24:** typed client map lỗi transport: timeout → `apperr.ErrTimeout` (504), lỗi kết nối → `apperr.ErrUnavailable` (502), message cố định, giữ envelope (không dùng problem+json, RFC 9457 mục 4). Map 4xx đã có từ 20n/22. Upstream 5xx vẫn 500, `checkProducts` giữ nguyên. `make check` xanh, chưa chạy live. Lesson 24.
@@ -79,6 +80,8 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 - 2026-12-12 — **Commit 15:** `libs/httpclient` (`Config` + `New`, timeout/dial/pool qua env), bff tạo client một lần, typed client và reverse proxy dùng chung Transport. Docs go/05 + lesson 15.
 
 ## Review list
+
+- Commit 26: chưa chạy live (các bước ở mục Quan sát lesson 26). Chưa kiểm: goose áp 00003, rollback khi role lạ, 409 với email khác hoa/thường, `roles: []`, `sortBy` lạ → 400. `.claude/agent-memory/planner/*` bị sửa (planner tự ghi nhớ).
 
 - Commit 25: chưa chạy live (bạn tự chạy, các bước ở mục Quan sát lesson 25). Chưa kiểm: `\gexec` + `format('%I'/'%L')` trong `01-databases.sql`, `user_app` tạo bảng được bằng goose, mount `/docker-entrypoint-initdb.d` trên Podman WSL, `podman compose` dùng provider nào. `.claude/agent-memory/planner/*` bị sửa (planner tự ghi nhớ).
 

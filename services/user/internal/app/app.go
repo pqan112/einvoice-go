@@ -1,4 +1,4 @@
-// Package app wires the user service: shared middleware, health and the role module.
+// Package app wires the user service: shared middleware, health, the role module and the user module.
 package app
 
 import (
@@ -13,6 +13,7 @@ import (
 	"github.com/pqan/einvoice/libs/middlewares"
 	"github.com/pqan/einvoice/services/user/internal/config"
 	rolemodule "github.com/pqan/einvoice/services/user/internal/modules/role"
+	usermodule "github.com/pqan/einvoice/services/user/internal/modules/user"
 )
 
 // New returns the handler of the whole service.
@@ -35,6 +36,9 @@ func New(cfg config.Config, pool *pgxpool.Pool) (http.Handler, error) {
 
 	roleController := rolemodule.New(pool)
 	rolemodule.Register(engine, roleController)
+
+	userController := usermodule.New(pool)
+	usermodule.Register(engine, userController)
 
 	return engine, nil
 }

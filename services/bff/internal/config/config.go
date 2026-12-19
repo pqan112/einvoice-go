@@ -19,6 +19,7 @@ type Config struct {
 	Port        int      `env:"PORT"        envDefault:"8080"                  validate:"min=1,max=65535"`
 	InvoiceURL  *url.URL `env:"INVOICE_URL" envDefault:"http://localhost:8081" validate:"required"`
 	ProductURL  *url.URL `env:"PRODUCT_URL" envDefault:"http://localhost:8082" validate:"required"`
+	UserURL     *url.URL `env:"USER_URL"    envDefault:"http://localhost:8083" validate:"required"`
 }
 
 // Load reads envFile if it exists, then parses and validates the environment.
