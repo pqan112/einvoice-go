@@ -53,6 +53,19 @@ Kiểm tra đã cài hook: `git config --get core.hooksPath` phải in `.githook
 - Hook pre-commit xuất memorygraph ra `memorygraph-out/memories.json` (chỉ giữ tag `einvoice-go`) làm bản offline; lỗi chỉ cảnh báo.
 - Chi tiết quy tắc: `.claude/guides/memory-graph.md`.
 
+## rtk (nén output lệnh, tùy chọn)
+
+```powershell
+winget install rtk-ai.rtk        # mở terminal mới; kiểm tra: rtk --version
+rtk init --agent claude --auto-patch --no-trust-filters   # chạy trong thư mục dự án, không dùng -g
+```
+
+- `rtk init` (không `-g`) chỉ ghi hook `rtk hook claude` vào `.claude/settings.local.json` (đã gitignore) và khối hướng dẫn vào `CLAUDE.md`; không đụng `~/.claude`. Khởi động lại Claude Code sau khi init.
+- `.rtk/filters.toml` là filter riêng của dự án (commit cùng repo). Sau mỗi lần sửa chạy `rtk trust`, nếu không rtk bỏ qua file mà không báo.
+- Telemetry: kiểm tra bằng `rtk config`; tắt bằng `rtk telemetry disable`.
+- Đo tiết kiệm: `rtk gain`. Cần output gốc: `rtk bypass <lệnh>`.
+- Cách dùng cho agent (nén nhẹ, khi nào bypass): `.claude/guides/tools.md`.
+
 ## Podman
 
 Podman (`winget install RedHat.Podman`, rồi `podman machine init` và `podman machine start` lần đầu). Makefile dùng `podman compose`. Volume cũ của Docker không mang sang Podman: dữ liệu Postgres/Mongo bắt đầu lại từ trống. Hạ tầng (Mongo, Postgres, Kafka, Redis, Keycloak) nằm trong `docker-compose.provider.yml` (chạy bằng `make up`), thêm dần ở commit của từng tính năng.
