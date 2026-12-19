@@ -24,7 +24,7 @@ const (
 // for example invoiceapi.Invoice. client is a pointer because one http.Client is shared and only read. what names the call in error messages.
 // body is JSON-encoded when it is not nil (any: PUT sends a request struct, GET and DELETE send nothing).
 // It is a function, not a method, because Go methods cannot have their own type parameters.
-// It is a pipeline of three steps: buildRequest, send, decode (which calls mapError on a bad status).
+// It is a pipeline of three steps: buildRequest, Send, decode (which calls mapError on a bad status).
 func DoJSON[T any](ctx context.Context, client *http.Client, method string, u *url.URL, body any, what string) (T, error) {
 	var zero T
 	req, err := buildRequest(ctx, method, u, body, what)
@@ -32,7 +32,7 @@ func DoJSON[T any](ctx context.Context, client *http.Client, method string, u *u
 		return zero, err
 	}
 
-	resp, err := send(client, req, what)
+	resp, err := Send(client, req, what)
 	if err != nil {
 		return zero, err
 	}
@@ -65,10 +65,10 @@ func buildRequest(ctx context.Context, method string, u *url.URL, body any, what
 	return req, nil
 }
 
-// send runs the request through the shared http.Client (timeouts, logging and X-Process-Id transports live there).
+// Send runs the request through the shared http.Client (timeouts, logging and X-Process-Id transports live there).
 // ctx is already inside req (NewRequestWithContext), so it cancels the call.
 // A transport failure becomes apperr.ErrTimeout (504) or apperr.ErrUnavailable (502); the original error stays in the chain.
-func send(client *http.Client, req *http.Request, what string) (*http.Response, error) {
+func Send(client *http.Client, req *http.Request, what string) (*http.Response, error) {
 	resp, err := client.Do(req)
 	if err == nil {
 		return resp, nil

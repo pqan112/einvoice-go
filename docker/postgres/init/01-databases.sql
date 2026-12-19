@@ -1,4 +1,4 @@
--- Creates the service roles and databases (`user`, `product`). Idempotent: safe to run again.
+-- Creates the service roles and databases (`user`, `product`, `keycloak`). Idempotent: safe to run again.
 -- Runs by itself on an EMPTY postgres volume (mounted in /docker-entrypoint-initdb.d).
 -- For an existing volume run `make db-init`. Needs psql: \gexec is a psql command, not SQL.
 --
@@ -17,6 +17,10 @@ SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'product_app')
 \gexec
 
+SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L', 'keycloak_app', 'postgres')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'keycloak_app')
+\gexec
+
 -- Each database is owned by its role, so goose (running as that role) can create tables in it.
 SELECT format('CREATE DATABASE %I OWNER %I', 'user', 'user_app')
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'user')
@@ -26,6 +30,11 @@ SELECT format('CREATE DATABASE %I OWNER %I', 'product', 'product_app')
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'product')
 \gexec
 
+SELECT format('CREATE DATABASE %I OWNER %I', 'keycloak', 'keycloak_app')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'keycloak')
+\gexec
+
 -- Only the owner (and superusers) can connect; other roles lose the default CONNECT right.
 REVOKE CONNECT ON DATABASE "user" FROM PUBLIC;
 REVOKE CONNECT ON DATABASE "product" FROM PUBLIC;
+REVOKE CONNECT ON DATABASE "keycloak" FROM PUBLIC;

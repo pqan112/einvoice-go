@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type Permission struct {
@@ -30,12 +31,13 @@ type RolePermission struct {
 }
 
 type User struct {
-	ID        uuid.UUID
-	FirstName string
-	LastName  string
-	Email     string
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID         uuid.UUID
+	FirstName  string
+	LastName   string
+	Email      string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	KeycloakID pgtype.UUID
 }
 
 type UserRole struct {

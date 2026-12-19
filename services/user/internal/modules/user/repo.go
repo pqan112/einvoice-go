@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/pqan/einvoice/libs/apperr"
@@ -58,10 +59,25 @@ func mapDBError(err error) error {
 	return err
 }
 
+// EmailExists reports whether a user already has this email (case-insensitive, same rule as the unique index).
+func (r *repo) EmailExists(ctx context.Context, email string) (bool, error) {
+	slog.DebugContext(ctx, "user.repo email exists")
+	exists, err := r.queries.UserEmailExists(ctx, email)
+	if err != nil {
+		return false, fmt.Errorf("check user email: %w", err)
+	}
+	return exists, nil
+}
+
 // Insert stores a user and its roles in one transaction and returns the user with its roles.
+// keycloakID is the id Keycloak gave the user; it comes from our own service, so a bad value is a plain error, not ErrInvalid.
 // If any step fails, nothing is stored: a bad role id does not leave a user row behind.
-func (r *repo) Insert(ctx context.Context, req userapi.CreateUserRequest) (db.GetUserRow, error) {
+func (r *repo) Insert(ctx context.Context, req userapi.CreateUserRequest, keycloakID string) (db.GetUserRow, error) {
 	slog.DebugContext(ctx, "user.repo insert")
+	keycloakUUID, err := uuid.Parse(keycloakID)
+	if err != nil {
+		return db.GetUserRow{}, fmt.Errorf("parse keycloak id %q: %w", keycloakID, err)
+	}
 	roleIDs := make([]uuid.UUID, 0, len(req.Roles))
 	for _, role := range req.Roles {
 		roleID, err := parseID(role)
@@ -74,11 +90,16 @@ func (r *repo) Insert(ctx context.Context, req userapi.CreateUserRequest) (db.Ge
 	var created db.GetUserRow
 	// The func literal is a closure: it captures req, roleIDs and created, and BeginFunc calls it inside a transaction.
 	// BeginFunc commits when it returns nil and rolls back on any error, so the closure never calls Commit or Rollback.
-	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
 		// WithTx gives a Queries that runs on this transaction instead of the pool.
 		txQueries := r.queries.WithTx(tx)
 
-		params := db.CreateUserParams{FirstName: req.FirstName, LastName: req.LastName, Email: req.Email}
+		params := db.CreateUserParams{
+			FirstName:  req.FirstName,
+			LastName:   req.LastName,
+			Email:      req.Email,
+			KeycloakID: pgtype.UUID{Bytes: keycloakUUID, Valid: true},
+		}
 		userID, err := txQueries.CreateUser(ctx, params)
 		if err != nil {
 			return fmt.Errorf("insert user: %w", err)

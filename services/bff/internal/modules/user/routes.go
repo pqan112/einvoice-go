@@ -23,7 +23,7 @@ func Register(api huma.API, client *userapi.Client) {
 		OperationID:   "createUser",
 		Method:        http.MethodPost,
 		Path:          usersPath,
-		Summary:       "Create a user. roles holds role ids; there is no password yet.",
+		Summary:       "Create a user. password is stored in Keycloak only; roles holds role ids.",
 		Tags:          tags,
 		DefaultStatus: http.StatusCreated,
 	}, createUser(client))

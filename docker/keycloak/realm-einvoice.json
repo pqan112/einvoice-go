@@ -1,0 +1,26 @@
+{
+  "realm": "einvoice",
+  "enabled": true,
+  "clients": [
+    {
+      "clientId": "authorizer",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "authorizer-dev-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-authorizer",
+      "enabled": true,
+      "serviceAccountClientId": "authorizer",
+      "clientRoles": {
+        "realm-management": ["manage-users", "view-users"]
+      }
+    }
+  ]
+}

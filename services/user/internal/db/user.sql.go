@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const addUserRoles = `-- name: AddUserRoles :exec
@@ -47,19 +48,25 @@ func (q *Queries) CountUsers(ctx context.Context, search string) (int64, error) 
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (first_name, last_name, email)
-VALUES ($1, $2, $3)
+INSERT INTO users (first_name, last_name, email, keycloak_id)
+VALUES ($1, $2, $3, $4)
 RETURNING id
 `
 
 type CreateUserParams struct {
-	FirstName string
-	LastName  string
-	Email     string
+	FirstName  string
+	LastName   string
+	Email      string
+	KeycloakID pgtype.UUID
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, createUser, arg.FirstName, arg.LastName, arg.Email)
+	row := q.db.QueryRow(ctx, createUser,
+		arg.FirstName,
+		arg.LastName,
+		arg.Email,
+		arg.KeycloakID,
+	)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -179,4 +186,16 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 		return nil, err
 	}
 	return items, nil
+}
+
+const userEmailExists = `-- name: UserEmailExists :one
+SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower($1))
+`
+
+// Uses the users_email_lower_key index (same expression: lower(email)).
+func (q *Queries) UserEmailExists(ctx context.Context, lower string) (bool, error) {
+	row := q.db.QueryRow(ctx, userEmailExists, lower)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }

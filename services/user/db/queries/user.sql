@@ -1,7 +1,11 @@
 -- name: CreateUser :one
-INSERT INTO users (first_name, last_name, email)
-VALUES ($1, $2, $3)
+INSERT INTO users (first_name, last_name, email, keycloak_id)
+VALUES ($1, $2, $3, $4)
 RETURNING id;
+
+-- Uses the users_email_lower_key index (same expression: lower(email)).
+-- name: UserEmailExists :one
+SELECT EXISTS (SELECT 1 FROM users WHERE lower(email) = lower($1));
 
 -- unnest turns the uuid[] into one row per role id. A role id that does not exist breaks the foreign key (23503).
 -- name: AddUserRoles :exec

@@ -27,6 +27,35 @@ services:
       - postgres_data:/var/lib/postgresql
       # Init SQL runs only on an empty volume. For an existing volume run `make db-init`.
       - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Keycloak waits for this (depends_on: service_healthy).
+      test: ["CMD-SHELL", "pg_isready -U postgres -d einvoice"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  keycloak:
+    # Pinned: never `latest`. start-dev is for local work only (HTTP, no hostname setup, no cache tuning).
+    image: quay.io/keycloak/keycloak:26.8.2
+    # --import-realm reads every *.json in /opt/keycloak/data/import at startup. It is SKIPPED when the realm already exists.
+    command: start-dev --import-realm
+    environment:
+      # First admin of the master realm (admin console). Dev password only.
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # Keycloak stores its data in its own database and role (docker/postgres/init/01-databases.sql); it creates its own tables.
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak_app
+      KC_DB_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./docker/keycloak:/opt/keycloak/data/import:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

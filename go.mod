@@ -16,6 +16,7 @@ require (
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/shopspring/decimal v1.6.0
 	go.mongodb.org/mongo-driver/v2 v2.11.0
+	golang.org/x/oauth2 v0.38.0
 )
 
 require (
