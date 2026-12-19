@@ -21,7 +21,11 @@ process {
     }
     # INFO: one color per service so the two streams are easy to tell apart
     elseif ($line -match "level=INFO") {
-        if ($line -match "service=bff") {
+        if ($line -match "service=bff-mobile") {
+            Write-Host $line -ForegroundColor Blue
+        }
+        # service=bff also matches service=bff-mobile, so the bff-mobile branch must come first
+        elseif ($line -match "service=bff") {
             Write-Host $line -ForegroundColor Cyan
         }
         elseif ($line -match "service=invoice") {

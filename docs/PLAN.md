@@ -4,8 +4,8 @@ Mở file này đầu mỗi buổi để biết: đã làm gì, đang ở đâu,
 
 ## Trạng thái hiện tại
 
-- **Commit đang làm:** chưa có (27 xong, chờ commit).
-- **Commit tiếp theo:** 28 (bff for mobile); 20p hoãn tới khi có Kafka. Auth cho AI agent (OAuth 2.1, DCR, MCP) để commit riêng sau.
+- **Commit đang làm:** chưa có (28 xong, chờ commit).
+- **Commit tiếp theo:** 29 (optimize claude refactor skill); từ 28 trở đi mỗi commit đổi route bff cũng cập nhật bff-mobile; 20p hoãn tới khi có Kafka. Auth cho AI agent (OAuth 2.1, DCR, MCP) để commit riêng sau.
 
 ## Việc cần làm ở commit sau
 
@@ -40,6 +40,7 @@ Roadmap (trạng thái và docs từng commit) nằm ở [commit-specs.md](../.c
 
 ## Nhật ký
 
+- 2026-12-19 — **Commit 28:** `services/bff-mobile` (:8085) có Swagger riêng, `GET /api/products` trả `MobileProduct` (bỏ `description`, `createdAt`, `updatedAt`) qua `libs/productapi` + `listquery`; bootstrap copy từ bff; quy ước bff-mobile cập nhật theo từng commit. `make check` xanh, chưa chạy live.
 - 2026-12-19 — **Commit 27:** `services/authorizer` (:8084) tạo/xoá user Keycloak qua Admin REST (`x/oauth2/clientcredentials`); Keycloak 26.8.2 chạy trên Postgres DB `keycloak` + `keycloak_app`, realm import từ `docker/keycloak/realm-einvoice.json`; user `POST /users` nhận `password` (min 3), thứ tự: kiểm email -> tạo Keycloak -> insert `keycloak_id` (goose 00004) -> lỗi insert thì xoá Keycloak một lần (`shortcut:` tới saga 52). `make check` xanh, chưa chạy live. Lesson 27.
 - 2026-12-19 — **Commit 26:** user API trong `services/user` (`users`, `user_roles`, goose 00003): create trong một transaction (`pgx.BeginFunc` + `WithTx`), get, list (listquery); email unique `lower(email)` → 409, role lạ → 400; roles = role id, chưa password (commit 27); bff `/api/users` + `libs/userapi` client + `USER_URL`. `make check` xanh, chưa chạy live. Lesson 26.
 - 2026-12-19 — **Commit 25a:** `product` chuyển sang DB `product` + role `product_app` (NOSUPERUSER, owner DB của mình, `REVOKE CONNECT FROM PUBLIC`), thêm vào `docker/postgres/init/01-databases.sql`; đổi `POSTGRES_URL` ở `.env.example`/`.env`. Không đổi code Go. Light path. `make check` xanh, chưa chạy live (bạn tự chạy `make db-init` hai lần, `make run-product`). Dữ liệu cũ trong `einvoice` không sang. Lesson 25a.

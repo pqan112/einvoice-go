@@ -2,9 +2,10 @@
 # Works with GNU make on Windows (winget install ezwinports.make). Recipes use only go/podman/powershell,
 # so they run the same under cmd.exe or Git Bash.
 
-PORTS ?= 8080 8081 8082 8083 8084
+PORTS ?= 8080 8081 8082 8083 8084 8085
 INVOICE := ./services/invoice/cmd/invoice
 BFF     := ./services/bff/cmd/bff
+BFFMOBILE := ./services/bff-mobile/cmd/bff-mobile
 PRODUCT := ./services/product/cmd/product
 # Not USER: that name is an env var on Windows and Linux.
 USERSVC := ./services/user/cmd/user
@@ -16,7 +17,7 @@ SQLC    := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 comma := ,
 
 .DEFAULT_GOAL := help
-.PHONY: help doctor build vet lint fmt check tidy bins dev run-invoice run-bff run-product run-user run-authorizer run-all up down ps logs psql db-init sqlc keycloak-reset kill stop hooks
+.PHONY: help doctor build vet lint fmt check tidy bins dev run-invoice run-bff run-bff-mobile run-product run-user run-authorizer run-all up down ps logs psql db-init sqlc keycloak-reset kill stop hooks
 
 help:
 	@$(info Usage: make target)
@@ -32,11 +33,12 @@ help:
 	@$(info   dev           invoice with hot reload$(comma) go tool air)
 	@$(info   run-invoice   go run invoice$(comma) port 8081)
 	@$(info   run-bff       go run bff$(comma) port 8080)
+	@$(info   run-bff-mobile go run bff-mobile$(comma) port 8085)
 	@$(info   run-product   go run product$(comma) port 8082)
 	@$(info   run-user      go run user$(comma) port 8083)
 	@$(info   run-authorizer go run authorizer$(comma) port 8084)
-	@$(info   run-all       run invoice$(comma) bff$(comma) product$(comma) user and authorizer together with colored logs$(comma) Ctrl+C stops all)
-	@$(info   bins          build bin/invoice.exe$(comma) bin/bff.exe$(comma) bin/product.exe$(comma) bin/user.exe and bin/authorizer.exe)
+	@$(info   run-all       run invoice$(comma) bff$(comma) bff-mobile$(comma) product$(comma) user and authorizer together with colored logs$(comma) Ctrl+C stops all)
+	@$(info   bins          build bin/invoice.exe$(comma) bin/bff.exe$(comma) bin/bff-mobile.exe$(comma) bin/product.exe$(comma) bin/user.exe and bin/authorizer.exe)
 	@$(info Infra)
 	@$(info   up            provider compose up -d)
 	@$(info   down          provider compose down$(comma) volumes kept)
@@ -47,7 +49,7 @@ help:
 	@$(info   keycloak-reset remove the keycloak container and drop its database$(comma) so the realm import runs again)
 	@$(info   sqlc          regenerate services/product and services/user internal/db from SQL)
 	@$(info Stop)
-	@$(info   kill          stop whatever listens on PORTS$(comma) default 8080 8081 8082 8083 8084)
+	@$(info   kill          stop whatever listens on PORTS$(comma) default 8080 8081 8082 8083 8084 8085)
 	@$(info   stop          kill + down)
 	@$(info Setup)
 	@$(info   doctor        check go/make/lint/podman/uv/memorygraph/graphify/hooks are installed)
@@ -80,6 +82,9 @@ run-invoice:
 run-bff:
 	go run $(BFF)
 
+run-bff-mobile:
+	go run $(BFFMOBILE)
+
 run-product:
 	go run $(PRODUCT)
 
@@ -89,13 +94,14 @@ run-user:
 run-authorizer:
 	go run $(AUTHORIZER)
 
-# scripts/run-all.ps1 runs `make -j5`: the five targets run at the same time (without -j make would wait for invoice to exit before bff).
+# scripts/run-all.ps1 runs `make -j6`: the six targets run at the same time (without -j make would wait for invoice to exit before bff).
 run-all:
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-all.ps1
 
 bins:
 	go build -o bin/invoice.exe $(INVOICE)
 	go build -o bin/bff.exe $(BFF)
+	go build -o bin/bff-mobile.exe $(BFFMOBILE)
 	go build -o bin/product.exe $(PRODUCT)
 	go build -o bin/user.exe $(USERSVC)
 	go build -o bin/authorizer.exe $(AUTHORIZER)

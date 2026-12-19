@@ -1282,3 +1282,30 @@ Ví dụ thật: `POST /api/invoices` với `client.name=" "`, `email="x"`, thi�
 ### So với NestJS
 
 `libs/configuration/src/lib/swagger.config.ts` gọi `SwaggerModule.createDocument`: sinh spec từ decorator (`@ApiProperty`, `@IsString`...) lúc chạy. huma cũng code-first, chỉ khác là nguồn là struct tag. Điểm hay hơn: cùng một tag vừa validate vừa mô tả spec, còn NestJS cần cả decorator validate lẫn decorator Swagger.
+
+## Commit 28: BFF theo từng client (bff-mobile)
+
+### Thuật ngữ mới
+
+- **BFF per client (Backend for Frontend)**: mỗi loại client (web, mobile) có một backend riêng đứng trước các service. Mỗi BFF trả đúng hình dạng dữ liệu client đó cần, deploy và scale độc lập.
+- **Response shaping**: cắt hoặc đổi field của response cho hợp client. Ở đây mobile không cần `description`, `createdAt`, `updatedAt` nên bỏ.
+
+### Làm gì
+
+- `services/bff-mobile` (cổng 8085) là service riêng, cùng cách dựng với bff: cùng middleware, huma, `/api/docs`, `/api/openapi.yaml`. Chỉ có `GET /api/products`, gọi product qua `libs/productapi` như bff.
+- Item trả về là `MobileProduct` (`internal/modules/product/dto.go`) chỉ có `id, name, sku, unit, price, vatRate`. Controller map từng `productapi.Product` sang `MobileProduct`, giữ nguyên `meta` phân trang.
+- Vì huma sinh OpenAPI từ struct, field không có trong `MobileProduct` cũng biến mất khỏi Swagger, không chỉ khỏi JSON.
+- Slice rỗng: `make([]MobileProduct, 0, n)` thay vì `nil` để JSON ra `[]`, không ra `null`.
+- Quy ước từ commit này: mỗi commit thêm hoặc đổi route ở bff thì cập nhật luôn bff-mobile (bản đã lọc field).
+
+### So sánh với bản NestJS
+
+- `apps/bff-mobile` (commit a620fb5) là app Nest riêng; schema `mobileProductResponseSchema = productResponseSchema.omit({ description: true })` (zod `omit`).
+- Go không có `omit`: ta khai báo struct mới không có field đó và map tay. Dài hơn vài dòng nhưng rõ ràng, compiler bắt lỗi khi `productapi.Product` đổi tên field.
+
+### Lựa chọn đã bỏ
+
+- Route group `/api/mobile/...` trong bff: ít code nhưng web và mobile dùng chung binary, spec và chu kỳ release.
+- Trả `productapi.Product` với `Description = nil`: JSON đúng nhờ `omitempty` nhưng Swagger vẫn liệt kê field.
+- `libs/bootstrap` dùng chung cho main.go và app.go: mỗi service đã có bản riêng, gom lại là refactor ngoài phạm vi commit.
+- Auth cho bff-mobile: để commit 30–33.
