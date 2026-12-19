@@ -1,4 +1,4 @@
--- Creates the `user` service role and database. Idempotent: safe to run again.
+-- Creates the service roles and databases (`user`, `product`). Idempotent: safe to run again.
 -- Runs by itself on an EMPTY postgres volume (mounted in /docker-entrypoint-initdb.d).
 -- For an existing volume run `make db-init`. Needs psql: \gexec is a psql command, not SQL.
 --
@@ -7,16 +7,25 @@
 -- format('%I') quotes an identifier ("user" is a reserved SQL word), format('%L') quotes a string literal.
 -- Every input here is a constant; never feed user input to this file.
 
--- The service role: can log in, nothing else (least privilege).
+-- Each service role: can log in, nothing else (least privilege).
 -- Dev password only. Real environments set a real secret and never commit it.
 SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L', 'user_app', 'postgres')
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'user_app')
 \gexec
 
--- The database is owned by that role, so goose (running as user_app) can create tables in it.
+SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L', 'product_app', 'postgres')
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'product_app')
+\gexec
+
+-- Each database is owned by its role, so goose (running as that role) can create tables in it.
 SELECT format('CREATE DATABASE %I OWNER %I', 'user', 'user_app')
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'user')
 \gexec
 
+SELECT format('CREATE DATABASE %I OWNER %I', 'product', 'product_app')
+WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'product')
+\gexec
+
 -- Only the owner (and superusers) can connect; other roles lose the default CONNECT right.
 REVOKE CONNECT ON DATABASE "user" FROM PUBLIC;
+REVOKE CONNECT ON DATABASE "product" FROM PUBLIC;

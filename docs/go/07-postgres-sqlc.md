@@ -201,7 +201,7 @@ ORDER BY r.name;
 - Cổng Postgres publish `127.0.0.1:5432:5432` (chỉ máy local), không phải mọi interface.
 - Lỗi DB: repo đổi `pgx.ErrNoRows` thành `apperr.ErrNotFound`; lỗi khác trả thông báo cố định (500), không bao giờ trả text của pgx. Không log `POSTGRES_URL` (có mật khẩu).
 - API `/roles` chưa có xác thực (nội bộ, chưa có route ở bff, cổng 8083 chỉ để service gọi). Authorizer ở commit sau phải đứng trước nó.
-- Chưa sửa (ghi ở `docs/PLAN.md`): `product` và `invoice` vẫn dùng superuser `postgres`; `sslmode=disable` chỉ cho local (môi trường thật dùng `verify-full`); mật khẩu trong `docker-compose.provider.yml` là giá trị dev.
+- (commit 25a) `product` cũng đã chuyển sang `product_app` + DB `product`. Chưa sửa (ghi ở `docs/PLAN.md`): `invoice` (Mongo) chưa có xác thực riêng; `sslmode=disable` chỉ cho local (môi trường thật dùng `verify-full`); mật khẩu trong `docker-compose.provider.yml` là giá trị dev.
 
 ### ORM (TypeORM/Drizzle) và SQL-first (sqlc)
 
@@ -240,6 +240,7 @@ Cả hai đều chỉ bị injection khi **nối chuỗi** hoặc dùng raw esca
 - Code trong `internal/db` là sinh tự động, sửa SQL rồi chạy `make sqlc`.
 - Cột nullable thành `pgtype.Text`, trừ khi override.
 - (commit 25) Mỗi service một database (goose một bảng version mỗi DB); `user` phải quote; initdb chỉ chạy trên volume trống; mọi giá trị qua `$n`, identifier qua whitelist hoặc `%I`.
+- (commit 25a) Mỗi service Postgres một role `<svc>_app` + một DB; thêm service = thêm 3 khối vào `01-databases.sql` (role, DB, REVOKE) rồi `make db-init`. Đổi DB thì goose chạy lại từ đầu, dữ liệu cũ không sang.
 
 ## Exercises
 
